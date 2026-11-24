@@ -3,135 +3,122 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NoxOS Logo & Marka Kimliği Vitrini</title>
+  <title>NoxOS Resmi Logo & Vektör Vitrini</title>
   <style>
     :root {
-      --bg: #090a10;
-      --card-bg: #11131d;
-      --border: #1e2235;
+      --bg: #07080d;
+      --card-bg: #0f111a;
+      --border: #1a1e2e;
       --accent: #38bdf8;
-      --text: #f1f5f9;
+      --text: #f8fafc;
       --text-muted: #94a3b8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background-color: var(--bg); color: var(--text); padding: 40px 20px; line-height: 1.6; }
+    body { background-color: var(--bg); color: var(--text); padding: 50px 20px; line-height: 1.6; }
     .container { max-width: 1250px; margin: 0 auto; }
-    header { text-align: center; margin-bottom: 45px; }
-    h1 { font-size: 2.8rem; font-weight: 800; letter-spacing: -1px; margin-bottom: 10px; background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    p.subtitle { color: var(--text-muted); font-size: 1.15rem; }
+    header { text-align: center; margin-bottom: 50px; }
+    h1 { font-size: 3rem; font-weight: 900; letter-spacing: -1px; margin-bottom: 12px; background: linear-gradient(135deg, #ffffff 0%, #38bdf8 50%, #c084fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    p.subtitle { color: var(--text-muted); font-size: 1.2rem; }
     
-    .section-title { font-size: 1.6rem; margin: 40px 0 20px 0; color: #fff; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .section-title { font-size: 1.6rem; margin: 50px 0 25px 0; color: #fff; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
     .section-title span { color: var(--accent); }
     
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 26px; margin-bottom: 40px; }
-    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; }
-    .card:hover { transform: translateY(-6px); border-color: var(--accent); box-shadow: 0 16px 36px rgba(56, 189, 248, 0.15); }
-    .card.featured { border-color: rgba(56, 189, 248, 0.5); }
-    .preview { background: radial-gradient(circle at center, #181b2a 0%, #0b0c14 100%); padding: 35px; display: flex; justify-content: center; align-items: center; min-height: 280px; border-bottom: 1px solid var(--border); }
-    .preview img { width: 100%; max-width: 240px; height: auto; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5)); }
-    .content { padding: 22px; flex: 1; display: flex; flex-direction: column; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; background: rgba(56, 189, 248, 0.1); color: var(--accent); }
-    h2 { font-size: 1.35rem; margin-bottom: 8px; color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px; margin-bottom: 40px; }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; }
+    .card:hover { transform: translateY(-6px); border-color: var(--accent); box-shadow: 0 20px 40px rgba(56, 189, 248, 0.15); }
+    .card.official { border-color: rgba(56, 189, 248, 0.6); box-shadow: 0 10px 30px rgba(56, 189, 248, 0.1); }
+    
+    .preview { background: #000000; padding: 40px; display: flex; justify-content: center; align-items: center; min-height: 320px; border-bottom: 1px solid var(--border); position: relative; }
+    .preview img { width: 100%; max-width: 250px; height: auto; }
+    
+    .content { padding: 26px; flex: 1; display: flex; flex-direction: column; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; width: fit-content; }
+    .badge-primary { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+    .badge-purple { background: rgba(192, 132, 252, 0.2); color: #c084fc; }
+    .badge-gray { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+    
+    h2 { font-size: 1.45rem; margin-bottom: 10px; color: #fff; }
     p.desc { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px; flex: 1; }
-    .palette { display: flex; gap: 8px; }
-    .color-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.1); }
+    
+    .compare-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; padding: 35px; margin-bottom: 50px; }
+    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; margin-top: 25px; }
+    .compare-item { text-align: center; }
+    .compare-item .img-box { background: #000; border-radius: 18px; padding: 30px; margin-bottom: 15px; border: 1px solid var(--border); display: flex; justify-content: center; align-items: center; min-height: 260px; }
+    .compare-item img { max-width: 200px; width: 100%; }
+    .compare-item h4 { font-size: 1.1rem; color: #fff; margin-bottom: 5px; }
+    .compare-item p { font-size: 0.85rem; color: var(--text-muted); }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>NoxOS Marka &amp; Logo Vitrini</h1>
-      <p class="subtitle">AxionOS / Modern Minimalist AOSP Esintili ve Vektörel (SVG) Tasarım Seçenekleri</p>
+      <h1>NoxOS Resmi Logo &amp; Vektör Vitrini</h1>
+      <p class="subtitle">Paylaştığın Görselin Birebir Matematiksel Vektör (SVG) Çevrimi &amp; Sistem Çeşitlemeleri</p>
     </header>
 
-    <!-- AxionOS Tarzı Özel Bölüm -->
-    <h3 class="section-title">⚡ <span>AxionOS Esintili</span> Minimalist Konseptler</h3>
-    <div class="grid">
-      <!-- Axion 1: Prism -->
-      <div class="card featured">
-        <div class="preview">
-          <img src="concept-axion-prism.svg" alt="Axion Prism N">
-        </div>
-        <div class="content">
-          <span class="badge" style="background:rgba(56, 189, 248, 0.2); color:#38bdf8;">Axion Seçenek 1</span>
-          <h2>Axion Prism N</h2>
-          <p class="desc">AxionOS'un geometrik kesişim ve katlanan prizma dilinden esinlenen tasarım. Sol gümüş-metalik kanat ve sağ elektrik-cyan kanat merkezde fütüristik bir N formuyla buluşur.</p>
-          <div class="palette">
-            <div class="color-dot" style="background:#ffffff"></div>
-            <div class="color-dot" style="background:#38bdf8"></div>
-            <div class="color-dot" style="background:#0e0f17"></div>
+    <!-- Yan Yana Karşılaştırma -->
+    <div class="compare-container">
+      <h3 style="font-size: 1.4rem; color: #fff;">🔍 Orijinal Fotoğraf vs. Üretilen Vektör SVG</h3>
+      <p style="color: var(--text-muted); font-size: 0.95rem;">Piksel tabanlı raster görselden sıfır kayıplı, pürüzsüz matematiksel vektöre geçiş:</p>
+      
+      <div class="compare-grid">
+        <div class="compare-item">
+          <div class="img-box">
+            <img src="original-reference.jpg" alt="Orijinal Raster Fotoğraf">
           </div>
+          <h4>Orijinal Fotoğraf (JPG)</h4>
+          <p>Piksel tabanlı, büyütüldüğünde bozulur (1024x1024)</p>
         </div>
-      </div>
 
-      <!-- Axion 2: Chevron -->
-      <div class="card">
-        <div class="preview">
-          <img src="concept-axion-chevron.svg" alt="Axion Chevron N">
-        </div>
-        <div class="content">
-          <span class="badge" style="background:rgba(226, 232, 240, 0.15); color:#e2e8f0;">Axion Seçenek 2</span>
-          <h2>Axion Chevron N</h2>
-          <p class="desc">Nothing OS ve Axion'un saf minimalist çizgi estetiği. Negatif alan kullanımı, açılı geometrik kirişler ve merkezdeki kuantum mavisi odak noktası.</p>
-          <div class="palette">
-            <div class="color-dot" style="background:#ffffff"></div>
-            <div class="color-dot" style="background:#64748b"></div>
-            <div class="color-dot" style="background:#38bdf8"></div>
+        <div class="compare-item">
+          <div class="img-box" style="border-color: var(--accent);">
+            <img src="noxos-symbol-pure.svg" alt="Vektör SVG Çıktısı">
           </div>
-        </div>
-      </div>
-
-      <!-- Axion 3: Continuous Loop -->
-      <div class="card">
-        <div class="preview">
-          <img src="concept-axion-loop.svg" alt="Axion Continuous Loop">
-        </div>
-        <div class="content">
-          <span class="badge" style="background:rgba(192, 132, 252, 0.15); color:#c084fc;">Axion Seçenek 3</span>
-          <h2>Axion Continuous Loop</h2>
-          <p class="desc">Tek bir kesintisiz, akıcı şerit halinde akan neon N monogramı. Caelestia'nın akıcı arayüzü ve modern AOSP rom logoları gibi pürüzsüz ve ultra modern.</p>
-          <div class="palette">
-            <div class="color-dot" style="background:#38bdf8"></div>
-            <div class="color-dot" style="background:#818cf8"></div>
-            <div class="color-dot" style="background:#c084fc"></div>
-          </div>
+          <h4 style="color: var(--accent);">NoxOS Saf Vektör (SVG)</h4>
+          <p>Sonsuz ölçeklenebilir, saf pürüzsüz vektör eğrileri</p>
         </div>
       </div>
     </div>
 
-    <!-- Önceki Alternatifler -->
-    <h3 class="section-title">🌌 Diğer <span>Kozmik &amp; Material</span> Konseptler</h3>
+    <!-- 3 Çeşit SVG Versiyonu -->
+    <h3 class="section-title">✨ <span>NoxOS</span> İçin Üretilen 3 Vektör Paketi</h3>
     <div class="grid">
-      <div class="card">
-        <div class="preview"><img src="concept2-material-fluid.svg" alt="Material Fluid"></div>
+      <!-- 1. Pure Monochrome -->
+      <div class="card official">
+        <div class="preview">
+          <img src="noxos-symbol-pure.svg" alt="NoxOS Pure Symbol">
+        </div>
         <div class="content">
-          <span class="badge">Konsept 2</span>
-          <h2>Material Fluid N</h2>
-          <p class="desc">Yuvarlak hatlı hap (pill) geometrisi ve mor-cyan renk geçişi.</p>
+          <span class="badge badge-primary">Resmi Sembol (Birebir Çevrim)</span>
+          <h2>Saf Monokrom Vektör</h2>
+          <p class="desc">Gönderdiğin görselin siyah zemin üzerinde saf beyaz çizgilerle birebir matematiksel rekonstrüksiyonu. Plymouth açılış ekranı ve minimalist önyükleme için idealdir.</p>
+          <a href="noxos-symbol-pure.svg" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.9rem;">SVG Dosyasını Aç ➔</a>
         </div>
       </div>
+
+      <!-- 2. Transparent Icon -->
       <div class="card">
-        <div class="preview"><img src="concept1-cosmic-eclipse.svg" alt="Cosmic Eclipse"></div>
+        <div class="preview" style="background: radial-gradient(circle, #1a1e2e 0%, #090a10 100%);">
+          <img src="noxos-symbol-transparent.svg" alt="NoxOS Transparent">
+        </div>
         <div class="content">
-          <span class="badge">Konsept 1</span>
-          <h2>Cosmic Eclipse</h2>
-          <p class="desc">Karanlık madde ve tutulma estetiği, arkadan doğan neon halka.</p>
+          <span class="badge badge-gray">Transparan / İkon Katmanı</span>
+          <h2>Şeffaf Sistem İkonu</h2>
+          <p class="desc">Arka plansız, saf vektör katmanı. Caelestia Shell görev çubuğu menü butonu, Fastfetch terminal ASCII'si ve uygulama simgesi olarak kullanım için uygundur.</p>
+          <a href="noxos-symbol-transparent.svg" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.9rem;">SVG Dosyasını Aç ➔</a>
         </div>
       </div>
+
+      <!-- 3. Branded Cyber/Neon -->
       <div class="card">
-        <div class="preview"><img src="concept3-cyber-singularity.svg" alt="Cyber Singularity"></div>
-        <div class="content">
-          <span class="badge">Konsept 3</span>
-          <h2>Cyber Singularity</h2>
-          <p class="desc">Heksagon siber çerçeve, köşeli dinamik monogram ve kuantum çekirdeği.</p>
+        <div class="preview" style="background: #07080d;">
+          <img src="noxos-symbol-branded.svg" alt="NoxOS Branded Edition">
         </div>
-      </div>
-      <div class="card">
-        <div class="preview"><img src="concept4-aurora-polaris.svg" alt="Aurora Polaris"></div>
         <div class="content">
-          <span class="badge">Konsept 4</span>
-          <h2>Aurora Polaris</h2>
-          <p class="desc">4 uçlu minimalist yıldız ve dinamik yörünge çizgileri.</p>
+          <span class="badge badge-purple">NoxOS Caelestia Edition</span>
+          <h2>Neon Gradyan &amp; Tipografi</h2>
+          <p class="desc">NoxOS Caelestia Shell'in elektrik cyan ve lavanta gradyanı, neon ışıması ve fütüristik 'NOXOS' tipografisiyle giydirilmiş masaüstü duvar kağıdı ve marka sürümü.</p>
+          <a href="noxos-symbol-branded.svg" target="_blank" style="color: #c084fc; text-decoration: none; font-weight: 700; font-size: 0.9rem;">SVG Dosyasını Aç ➔</a>
         </div>
       </div>
     </div>
