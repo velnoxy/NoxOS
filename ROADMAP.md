@@ -1,119 +1,104 @@
-# NoxOS: Sıfırdan Linux İşletim Sistemi Geliştirme Yol Haritası (Revize v2.0)
+# NoxOS: Bağımsız Linux İşletim Sistemi Geliştirme Yol Haritası (Revize v3.0 - DNF5 & Flatpak)
 
 **Proje Adı:** NoxOS  
-**Hedef Mimari:** `x86_64` (Linux From Scratch 12.x & BLFS Standartları)  
-**Birincil Masaüstü:** **Hyprland + Caelestia Shell** (Quickshell / Qt6 QML / Matugen - Material You)  
-**İkincil Masaüstü:** **KDE Plasma 6** (Tam donanımlı klasik Qt6 masaüstü)  
+**Mimari:** `x86_64` (Saf 64-bit LFS 12.x Temeli + Enterprise-grade DNF5/RPM)  
+**Paket Yöneticisi:** **DNF5** (Modern C++ motoru, `libsolv` SAT çözücü, `.rpm` formatı, GPG imza doğrulaması)  
+**Uygulama & 32-Bit Uyumluluk:** **Flatpak** (`bubblewrap` + `ostree` + ön tanımlı Flathub deposu ile Steam, Discord, Wine desteği)  
+**Birincil Masaüstü:** **Hyprland + Caelestia Shell** (Quickshell / Qt6 QML / Matugen M3)  
+**İkincil Masaüstü:** **KDE Plasma 6** (Qt6 ve KF6 ekosistemi)  
 **Grafik Yığını:** Wayland Native (Mesa / Vulkan / PipeWire / WirePlumber)  
-**Paket Yöneticisi:** `noxpkg` (Özgün `.nox` formatı: zstd + metadata + bağımlılık çözücü + hook motoru)  
-**Init Sistemi:** `systemd` (Entegre logind, udev, networkd/resolved)  
-**Canlı Sistem (Live ISO):** OverlayFS + SquashFS + Hibrit UEFI/BIOS El-Torito Önyükleyici  
+**Donanım & Firmware:** `linux-firmware` + CPU Mikrokod (Intel/AMD) + Hibrit NVIDIA desteği  
+**Init Sistemi:** `systemd` (Logind, Udev, Timesyncd, Resolved, Networkd)  
+**Canlı Sistem (Live ISO):** OverlayFS + SquashFS (Zstd) + Hibrit UEFI/BIOS El-Torito Önyükleyici  
 
 ---
 
 ## Faz 1: Host Geliştirme Ortamı ve İzolasyon
 
+* [x] **Host Doğrulama:** `scripts/00-check-host.sh` ile LFS 12.x derleme gereksinimleri kontrolü.
 * [ ] **İzole Derleme Ortamı:**
-  * [ ] WSL2 (Saf ext4 sanal diski) veya QEMU/Debian tabanlı Linux host ortamı.
-  * [ ] Host araçlarının sürümlerinin doğrulanması (`00-check-host.sh`).
-* [ ] **Kullanıcı ve İzin İzolasyonu:**
-  * [ ] Sınırlı yetkili `noxos` derleme kullanıcısının ve grubunun oluşturulması.
-  * [ ] Temiz derleme ortamı (`/home/noxos/.bashrc` ve `/home/noxos/.bash_profile` - boş `PATH`, `LC_ALL=POSIX`).
-* [ ] **Hedef Dizin ve Kaynak Havuzu:**
-  * [ ] `$NOXOS` (`/mnt/noxos`) hedef dizini ve `$NOXOS/sources` kaynak dizininin hazırlanması.
-  * [ ] Çevre değişkenleri: `NOXOS_TGT=x86_64-noxos-linux-gnu`, `MAKEFLAGS="-j$(nproc)"`.
-  * [ ] Kaynak paketlerin (`.tar.xz`, `.tar.gz`) ve upstream LFS yamalarının indirilip SHA256 doğrulamalarının yapılması.
+  * [ ] WSL2 (ext4 sanal diski) veya QEMU/Debian tabanlı Linux host ortamı.
+  * [ ] Sınırlı yetkili `noxos` kullanıcısı, izole `.bashrc` ve temiz `PATH` ortamı.
+  * [ ] `$NOXOS` (`/mnt/noxos`), `$NOXOS/sources` ve `$NOXOS/tools` dizinlerinin hazırlanması.
+  * [ ] `NOXOS_TGT=x86_64-noxos-linux-gnu`, `LC_ALL=POSIX`, `MAKEFLAGS="-j$(nproc)"`.
 
 ## Faz 2: Cross-Toolchain (Çapraz Derleme Araçları)
 
-Host sistem kütüphanelerine bağımlılığı kesmek için ara çapraz derleyicinin üretilmesi:
-
-* [ ] **Binutils (Pass 1):** Çapraz assembler (`as`) ve linker (`ld`).
-* [ ] **GCC (Pass 1):** Statik C çapraz derleyicisi (libgcc ile).
-* [ ] **Linux API Headers:** 6.x çekirdek başlık dosyalarının `/usr/include` altına kurulması.
-* [ ] **Glibc:** Standart C kütüphanesi, yerel ayarlar (locales) ve dinamik bağlayıcı (`ld-linux-x86-64.so.2`).
-* [ ] **Libstdc++ (Pass 1):** C++ standart kütüphanesinin derlenmesi.
+* [ ] **Binutils (Pass 1):** Çapraz assembler ve bağlayıcı.
+* [ ] **GCC (Pass 1):** Statik C çapraz derleyicisi.
+* [ ] **Linux API Headers:** 6.x çekirdek başlık dosyaları (`/usr/include`).
+* [ ] **Glibc:** Standart C kütüphanesi, yerel ayarlar ve dinamik bağlayıcı.
+* [ ] **Libstdc++ (Pass 1):** C++ standart kütüphanesi.
 
 ## Faz 3: Geçici Araçlar ve Chroot İzolasyonu
 
-* [ ] **Ara Araçların Çapraz Derlenmesi:**
-  * [ ] `M4`, `Ncurses`, `Bash`, `Coreutils`, `Diffutils`, `File`, `Findutils`, `Gawk`, `Grep`, `Gzip`, `Make`, `Patch`, `Sed`, `Tar`, `Xz`, `Binutils (Pass 2)`, `GCC (Pass 2)`.
-* [ ] **Sanal Çekirdek Dosya Sistemlerinin Bağlanması:**
-  * [ ] `$NOXOS/dev`, `$NOXOS/proc`, `$NOXOS/sys`, `$NOXOS/run` dizinlerinin `bind` ile bağlanması.
-* [ ] **Chroot Geçişi:**
-  * [ ] `chroot "$NOXOS" /usr/bin/env -i ... /bin/bash --login` ile saf hedef sisteme giriş.
-* [ ] **FHS ve Temel Dosyalar:**
-  * [ ] Standart Linux dizin ağacı: `/bin`, `/sbin`, `/usr/{bin,sbin,lib,include,src}`, `/var/{log,lib,run,cache}`, `/etc`, `/root`, `/home`.
-  * [ ] Temel sistem dosyaları: `/etc/passwd`, `/etc/group`, `/etc/hosts`, `/etc/fstab`.
+* [ ] **Geçici Çapraz Araçlar:** `M4`, `Ncurses`, `Bash`, `Coreutils`, `Diffutils`, `File`, `Findutils`, `Gawk`, `Grep`, `Gzip`, `Make`, `Patch`, `Sed`, `Tar`, `Xz`, `Binutils (Pass 2)`, `GCC (Pass 2)`.
+* [ ] **Sanal Çekirdek Dosya Sistemleri:** `$NOXOS/{dev,proc,sys,run}` dizinlerinin `bind` montajı.
+* [ ] **Chroot Ortamına Geçiş:** Saf hedef sistem hiyerarşisine giriş.
+* [ ] **FHS ve Temel Dosyalar:** `/bin`, `/sbin`, `/usr`, `/var`, `/etc`, `/root`, `/home` dizinleri.
 
-## Faz 4: Nihai Temel Sistem Paketleri (Final LFS)
+## Faz 4: Nihai Temel Sistem Paketleri
 
-* [ ] **Kalıcı Toolchain ve Kütüphaneler:**
-  * [ ] `Man-pages`, `Iana-Etc`, `Glibc (Final)`, `Zlib`, `Bzip2`, `Xz`, `Zstd`, `File`, `Readline`, `M4`, `Bc`, `Flex`, `Tcl`, `Expect`, `DejaGNU`.
-  * [ ] `Binutils (Final)`, `GMP`, `MPFR`, `MPC`, `GCC (Final C/C++)`.
-* [ ] **Güvenlik, Kimlik ve Sistem Yönetimi:**
-  * [ ] `Shadow` (Kullanıcı hesapları, parola şifreleme).
-  * [ ] `Sudo` / `Doas` (Yetki yükseltme yönetimi - Wayland sıradan kullanıcı zorunluluğu).
-  * [ ] `OpenSSL` ve `CA-Certificates` (Güvenli HTTPS bağlantıları).
-  * [ ] `Pkgconf`, `Ncurses`, `Sed`, `Psmisc`, `Gettext`, `Bison`, `Grep`, `Bash`, `Libtool`, `GDBM`, `Gperf`, `Expat`, `Inetutils`, `Perl`, `XML::Parser`, `Intltool`, `Autoconf`, `Automake`.
-  * [ ] `Kmod`, `Coreutils`, `Diffutils`, `Gawk`, `Findutils`, `Groff`, `GRUB (BIOS + EFI)`, `Gzip`, `IPRoute2`, `Kbd`, `Libpipeline`, `Make`, `Patch`, `Tar`, `Texinfo`, `Vim`, `Procps-ng`, `Util-linux`, `E2fsprogs`.
-  * [ ] `Curl`, `Wget`, `Git` (Ağ ve paket indirme altyapısı).
+* [ ] **Kalıcı Toolchain:** `Binutils (Final)`, `GMP`, `MPFR`, `MPC`, `GCC (Final C/C++)`, `Glibc (Final)`.
+* [ ] **Güvenlik ve Kimlik:** `Shadow` (Kullanıcı hesapları, parola şifreleme), `Sudo` (Yetki yükseltme).
+* [ ] **Ağ & SSL:** `OpenSSL`, `CA-Certificates`, `Curl`, `Wget`, `Git`.
+* [ ] **Temel Sistem Araçları:** `Coreutils`, `Diffutils`, `Findutils`, `Gawk`, `Grep`, `Gzip`, `IPRoute2`, `Kmod`, `Make`, `Patch`, `Tar`, `Util-linux`, `E2fsprogs`, `Procps-ng`, `Vim`.
 
-## Faz 5: Init Sistemi (Systemd), Çekirdek (Kernel) ve Temel Servisler
+## Faz 5: Init, Çekirdek, Donanım ve Sistem Servisleri
 
-* [ ] **Systemd Entegrasyonu:**
-  * [ ] `Systemd` (Journald, Logind, Udev, Networkd, Resolved, Timedated).
-  * [ ] `D-Bus` (Oturum ve sistem veri yolu).
-  * [ ] `Polkit` (PolicyKit - Arayüz ve donanım yetkilendirme motoru).
-* [ ] **Çekirdek Derleme (Linux Kernel 6.x):**
-  * [ ] Systemd gereksinimleri: `CONFIG_CGROUPS`, `CONFIG_DEVTMPFS`, `CONFIG_SECCOMP`, `CONFIG_AUTOFS4_FS`.
-  * [ ] Live ISO gereksinimleri (Built-in `=y`): `CONFIG_OVERLAY_FS`, `CONFIG_SQUASHFS`, `CONFIG_ISO9660_FS`, `CONFIG_LOOP`.
-  * [ ] Grafik ve donanım: DRM/KMS (Intel `i915/xe`, AMD `amdgpu/radeon`, Nouveau/Nvidia), Bluetooth, Wi-Fi firmware (`linux-firmware`).
-* [ ] **Ağ ve Ses Katmanı:**
-  * [ ] `NetworkManager` + `iwd` / `wpa_supplicant`.
-  * [ ] `PipeWire` + `WirePlumber` (Oturum yöneticisi) + `ALSA-plugins` + `pavucontrol`.
+* [ ] **Init Sistemi & Servisler (Systemd):**
+  * [ ] `systemd` (Logind, Udev, Journald).
+  * [ ] `systemd-timesyncd` (NTP saat senkronizasyonu - SSL hatalarını önler).
+  * [ ] `systemd-resolved` (Dinamik DNS çözümleyici).
+  * [ ] `D-Bus` & `Polkit` (Yetkilendirme motoru).
+* [ ] **Donanım, Güç ve Laptop Yönetimi:**
+  * [ ] `UPower` (Caelestia Shell batarya göstergesi için D-Bus servisi).
+  * [ ] `Brightnessctl` (Ekran parlaklığı kontrolü).
+  * [ ] `power-profiles-daemon` (Güç tasarrufu / performans profilleri).
+  * [ ] `systemd-logind` Lid Switch yapılandırması (Kapak kapandığında askıya alma).
+* [ ] **Donanım Firmware & Çekirdek (Linux Kernel 6.x):**
+  * [ ] **CPU Mikrokod:** `intel-microcode` ve `amd-ucode` (Initramfs içine gömülü).
+  * [ ] **linux-firmware:** Wi-Fi (AX200/210, Realtek, Broadcom), Bluetooth ve GPU firmware'leri (`/lib/firmware`).
+  * [ ] **NVIDIA Hibrit Desteği:** `nvidia-open` / tescilli sürücü entegrasyonu, `nvidia-drm.modeset=1` ve Wayland ortam değişkenleri.
+  * [ ] **Çekirdek Gömülü Modülleri (`=y`):** `CONFIG_OVERLAY_FS`, `CONFIG_SQUASHFS`, `CONFIG_ISO9660_FS`, `CONFIG_LOOP`, `CONFIG_CGROUPS`, `CONFIG_DEVTMPFS`.
+* [ ] **Ses ve Ağ:**
+  * [ ] `NetworkManager` + `iwd`.
+  * [ ] `PipeWire` + `WirePlumber` (Oturum yöneticisi) + `pavucontrol`.
 
-## Faz 6: Özgün Paket Yöneticisi (`noxpkg`)
+## Faz 6: Modern Paket Yöneticisi (DNF5 / RPM) & Flatpak
 
-* [ ] **Paket Formatı Şartnamesi (`.nox`):**
-  * [ ] `metadata.json` (Ad, sürüm, açıklama, lisans, bağımlılıklar, çakışmalar).
-  * [ ] `data.tar.zst` (Kök dosya sistemi yapısındaki ikili dosyalar).
-  * [ ] `hooks.json` / `install.sh` (Pre-install, post-install, pre-remove, post-remove tetikleyicileri).
-* [ ] **Paket Yöneticisi Çekirdeği (`noxpkg` CLI):**
-  * [ ] `noxpkg install <paket>` / `noxpkg remove <paket>`
-  * [ ] `noxpkg group-install <grup>` (Örn: `desktop-hyprland`, `desktop-plasma`)
-  * [ ] `noxpkg query` / `noxpkg info` / `noxpkg list`
-* [ ] **Hook & Tetikleyici Mekanizması:**
-  * [ ] Otomatik `ldconfig` çalıştırılması.
-  * [ ] `update-desktop-database` ve `update-mime-database`.
-  * [ ] `glib-compile-schemas`.
-  * [ ] `systemd-sysusers` / `systemd-tmpfiles`.
-* [ ] **Paket İnşa Motoru (`nox-build`):**
-  * [ ] `Noxfile` / `recipe.yaml` tariflerinden otomatik derleme ve `.nox` paketi oluşturma aracı.
+* [ ] **RPM Altyapısı:** `rpm` paket motoru (spec derleyici, SQLite / NDB veritabanı).
+* [ ] **DNF5 Motoru (C++):**
+  * [ ] `libsolv` (Ultra hızlı SAT bağımlılık çözücüsü).
+  * [ ] `librepo` (GPG anahtar doğrulamalı HTTPS uzak repo istemcisi).
+  * [ ] `dnf5` CLI (`dnf5 install`, `dnf5 remove`, `dnf5 update`, `dnf5 repoquery`).
+* [ ] **NoxOS Uzak Depo Yapılandırması:**
+  * [ ] `/etc/dnf/dnf.conf` ve `/etc/yum.repos.d/noxos.repo`.
+  * [ ] GPG anahtarı ile imzalanmış repomd meta verileri.
+* [ ] **Flatpak & Flathub Entegrasyonu (Steam / Discord / 32-Bit Çözümü):**
+  * [ ] `flatpak` + `bubblewrap` (Sandbox) + `ostree`.
+  * [ ] Varsayılan Flathub deposunun otomatik bağlanması (`flathub.flatpakrepo`).
 
 ## Faz 7: Grafik Altyapı, Caelestia Shell (Hyprland) ve KDE Plasma
 
-* [ ] **Gelişmiş Toolchain (BLFS Temeli):**
-  * [ ] `LLVM` / `Clang` (Mesa ve derlemeler için).
-  * [ ] `Rust` (`rustc` + `cargo`) (Matugen ve modern bileşenler için).
-  * [ ] `Python3` + `Meson` + `Ninja` + `CMake`.
+* [ ] **Gelişmiş Toolchain:** `LLVM` / `Clang`, `Rustc` + `Cargo`, `Python3`, `Meson`, `Ninja`, `CMake`.
 * [ ] **Temel Grafik Katmanı (Wayland):**
-  * [ ] `Wayland` + `Wayland-Protocols` + `libinput` + `seatd` + `xwayland` + `pixman`.
-  * [ ] `Mesa` (OpenGL, Vulkan - Radv, Anv, Zink).
-  * [ ] `Fontconfig` + `Freetype` + `JetBrains Mono Nerd Font` + `Inter` / `Roboto`.
+  * [ ] `Wayland`, `Wayland-Protocols`, `libinput`, `seatd`, `xwayland`, `pixman`.
+  * [ ] `Mesa` (OpenGL ve Vulkan - Radv, Anv, Zink, NVK).
+  * [ ] `Fontconfig`, `Freetype`, **Material Symbols**, **JetBrains Mono Nerd Font**, **Inter**.
 * [ ] **Qt6 Ekosistemi (Ortak Motor):**
   * [ ] `qt6-base`, `qt6-declarative` (QML), `qt6-wayland`, `qt6-svg`, `qt6-shadertools`.
-* [ ] **Birincil Ortam — Hyprland + Caelestia Shell (`desktop-hyprland`):**
-  * [ ] `Hyprland` (Modern C++23 tiling compositor) + `hyprutils` + `aquamarine` + `hyprlang` + `hyprcursor`.
-  * [ ] **Quickshell:** C++ ve Qt6/QML tabanlı fluid masaüstü motoru.
-  * [ ] **Caelestia Shell (`caelestia-shell`):** Bütünleşik hap bar, morphing kontrol merkezi, ses/ışık kaydırıcıları, medya çalar, uygulama başlatıcı.
+* [ ] **Birincil Ortam — Hyprland + Caelestia Shell:**
+  * [ ] `Hyprland` + `hyprutils` + `aquamarine` + `hyprlang` + `hyprcursor`.
+  * [ ] **Quickshell:** C++ & Qt6/QML tabanlı fluid masaüstü motoru.
+  * [ ] **Caelestia Shell (`caelestia-shell`):** Bütünleşik hap bar, morphing kontrol merkezi, ses/ışık kaydırıcıları, hava durumu, medya çalar.
   * [ ] **Matugen:** Duvar kağıdından anlık Material 3 renk paleti üreten Rust aracı.
-  * [ ] **SWWW:** GPU destekli pürüzsüz dalgalı duvar kağıdı geçiş motoru.
-  * [ ] **Klasik Araçlar:** `Kitty` (Terminal), `Thunar` (GUI Dosya Yöneticisi), `Yazi` (CLI Dosya Yöneticisi), `Neovim` (Editör), `Grim` + `Slurp` + `Swappy` (Ekran görüntüsü), `MPV` (Medya), `Hyprlock` (Kilit).
+  * [ ] **SWWW:** GPU destekli pürüzsüz dalgalı duvar kağıdı motoru.
+  * [ ] **Caelestia Yardımcı Araçları:** `playerctl` (MPRIS müzik denetimi), `socat` ve `jq` (Hyprland IPC dinleyicileri).
+  * [ ] **Klasik Uygulamalar:** `Kitty` (Terminal), `Thunar` (Dosya Yöneticisi), `Yazi` (CLI Dosya Yöneticisi), `Neovim` (Editör), `Grim` + `Slurp` + `Swappy` (Ekran görüntüsü), `MPV` (Medya), `Hyprlock` (Kilit).
   * [ ] `xdg-desktop-portal` + `xdg-desktop-portal-hyprland`.
-* [ ] **İkincil Ortam — KDE Plasma 6 (`desktop-plasma`):**
-  * [ ] `KDE Frameworks 6 (KF6)` temel bileşenleri.
-  * [ ] `Plasma Desktop` (KWin, Plasma Workspace, Dolphin, Kate, Konsole).
+* [ ] **İkincil Ortam — KDE Plasma 6:**
+  * [ ] `KDE Frameworks 6 (KF6)` + `Plasma Desktop` (KWin, Dolphin, Kate, Konsole).
   * [ ] `xdg-desktop-portal-kde`.
 * [ ] **Giriş Yöneticisi (Display Manager):**
   * [ ] `SDDM` (Wayland modunda, Caelestia / Material You temalı).
@@ -121,20 +106,17 @@ Host sistem kütüphanelerine bağımlılığı kesmek için ara çapraz derleyi
 ## Faz 8: Kurulum Sihirbazı (Installer) ve Canlı İmaj (Live ISO)
 
 * [ ] **Canlı Sistem (Live Initramfs) Mimarisi:**
-  * [ ] USB/CD algılama scripti (`findiso` / `LABEL=NOXOS_LIVE`).
+  * [ ] CPU mikrokod entegrasyonu (erken önyükleme katmanı).
+  * [ ] USB/CD cihazını etiketle (`LABEL=NOXOS_LIVE`) bulma.
   * [ ] `filesystem.squashfs` dosyasının `loop` üzerinden bağlanması.
-  * [ ] `tmpfs` RAM disk üzerine `overlayfs` (lower=squashfs, upper=tmpfs) montajı.
+  * [ ] RAM üzerinde `tmpfs` + `overlayfs` (lower=squashfs, upper=tmpfs) montajı.
   * [ ] `switch_root` ile canlı ortama geçiş ve SDDM otomatik canlı kullanıcı (`noxos`) oturumu.
-* [ ] **Modüler NoxOS Installer:**
-  * [ ] TUI (Terminal Arayüzü - `dialog`/`curses` veya Python tabanlı) veya hafif Qt6 GUI sihirbazı.
+* [ ] **Modüler NoxOS Installer (`installer/noxos-installer.py`):**
   * [ ] Disk bölümleme (GPT, EFI Sistem Bölümü + root ext4/btrfs).
-  * [ ] Masaüstü Seçimi:
-    * **Seçenek 1 (Varsayılan):** *NoxOS Caelestia Edition* (Hyprland + Quickshell Material You).
-    * **Seçenek 2:** *NoxOS Plasma Edition* (KDE Plasma 6).
-  * [ ] Kullanıcı oluşturma, root parolası, klavye düzeni, saat dilimi ve GRUB UEFI kurulumu.
+  * [ ] Masaüstü Seçimi: Caelestia Edition (Varsayılan) vs Plasma Edition.
+  * [ ] DNF5 ve Flatpak hazır paket önbelleğinin kopyalanması.
+  * [ ] Kullanıcı oluşturma, root parolası, saat dilimi ve GRUB UEFI kurulumu.
 * [ ] **Önyüklenebilir ISO Üretimi:**
   * [ ] `mksquashfs` ile kök sistemin sıkıştırılması (`zstd` algoritması ile).
   * [ ] GRUB EFI (`bootx64.efi` + `efiboot.img`) ve BIOS MBR hibrit önyükleme yapılandırması.
   * [ ] `xorriso` ile `NoxOS-1.0-x86_64.iso` imajının paketlenmesi.
-* [ ] **Test & QA:**
-  * [ ] QEMU / KVM ortamında UEFI + GPU geçişi (3D hızlandırma) ile canlı boot ve kurulum testleri.

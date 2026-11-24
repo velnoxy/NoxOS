@@ -1,0 +1,23 @@
+[noxos-core]
+name=NoxOS Core Repository - $basearch
+baseurl=https://repo.noxos.org/noxos/rolling/$basearch/core/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-noxos
+metadata_expire=6h
+
+[noxos-desktop]
+name=NoxOS Desktop Repository (Hyprland / Caelestia / Plasma) - $basearch
+baseurl=https://repo.noxos.org/noxos/rolling/$basearch/desktop/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-noxos
+metadata_expire=6h
+
+[noxos-apps]
+name=NoxOS User Applications - $basearch
+baseurl=https://repo.noxos.org/noxos/rolling/$basearch/apps/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-noxos
+metadata_expire=6h
