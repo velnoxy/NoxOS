@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgDark3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#010409"/>
+    </linearGradient>
+    <linearGradient id="cyberNeon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f2fe"/>
+      <stop offset="100%" stop-color="#4facfe"/>
+    </linearGradient>
+    <linearGradient id="accentCore" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f43f5e"/>
+      <stop offset="100%" stop-color="#fb7185"/>
+    </linearGradient>
+    <filter id="coreGlow">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <rect width="500" height="500" rx="40" fill="url(#bgDark3)"/>
+
+  <!-- Dış Heksagon Çerçeve -->
+  <polygon points="250,70 380,145 380,295 250,370 120,295 120,145" fill="none" stroke="#21262d" stroke-width="4"/>
+  <polygon points="250,70 380,145 380,295 250,370 120,295 120,145" fill="none" stroke="url(#cyberNeon)" stroke-width="3" stroke-dasharray="60, 40" opacity="0.7"/>
+
+  <!-- Siber Monogram 'N' -->
+  <path d="M 180 300 L 180 150 L 250 240 L 320 150 L 320 300" fill="none" stroke="url(#cyberNeon)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" filter="url(#coreGlow)"/>
+
+  <!-- Çekirdek (Kernel Core Dot) -->
+  <circle cx="250" cy="240" r="10" fill="url(#accentCore)" filter="url(#coreGlow)"/>
+
+  <!-- Tipografi -->
+  <text x="250" y="425" font-family="'Orbitron', 'Inter', monospace" font-size="34" font-weight="800" fill="#f0f6fc" letter-spacing="14" text-anchor="middle">
+    NOX<tspan fill="#00f2fe">OS</tspan>
+  </text>
+  <text x="250" y="455" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600" fill="#58a6ff" letter-spacing="6" text-anchor="middle">
+    HIGH PERFORMANCE CORE
+  </text>
+</svg>

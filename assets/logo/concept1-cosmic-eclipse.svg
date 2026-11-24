@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <radialGradient id="spaceGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1e1e2e" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#0b0b12" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="eclipseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f2fe"/>
+      <stop offset="50%" stop-color="#4facfe"/>
+      <stop offset="100%" stop-color="#7000ff"/>
+    </linearGradient>
+    <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Arka Plan -->
+  <rect width="500" height="500" rx="40" fill="url(#spaceGlow)"/>
+
+  <!-- Kozmik Halka (Glow) -->
+  <circle cx="250" cy="220" r="130" fill="none" stroke="url(#eclipseGrad)" stroke-width="6" opacity="0.4" filter="url(#neonGlow)"/>
+  <circle cx="250" cy="220" r="130" fill="none" stroke="url(#eclipseGrad)" stroke-width="4"/>
+
+  <!-- Tutulma Küresi (Dark Sphere) -->
+  <circle cx="250" cy="220" r="126" fill="#0b0b12"/>
+
+  <!-- Stilize 'N' Harfi (Akışkan Çizgiler) -->
+  <g filter="url(#neonGlow)">
+    <!-- Sol Dikey -->
+    <path d="M 195 285 L 195 155" stroke="url(#eclipseGrad)" stroke-width="18" stroke-linecap="round"/>
+    <!-- Çapraz Akış -->
+    <path d="M 195 155 Q 240 215 305 285" stroke="url(#eclipseGrad)" stroke-width="18" stroke-linecap="round"/>
+    <!-- Sağ Dikey -->
+    <path d="M 305 285 L 305 155" stroke="url(#eclipseGrad)" stroke-width="18" stroke-linecap="round"/>
+  </g>
+
+  <!-- Tipografi: NOXOS -->
+  <text x="250" y="415" font-family="'Inter', 'Montserrat', sans-serif" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="12" text-anchor="middle">
+    NOX<tspan fill="#00f2fe">OS</tspan>
+  </text>
+  <text x="250" y="445" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="500" fill="#71717a" letter-spacing="4" text-anchor="middle">
+    INDEPENDENT LINUX SYSTEM
+  </text>
+</svg>
