@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NoxOS Boot Animation (Plymouth Canlı Simülatörü)</title>
+  <style>
+    :root {
+      --bg: #040508;
+      --accent: #38bdf8;
+      --purple: #c084fc;
+      --text: #ffffff;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Üst Kontrol Barı */
+    .controls {
+      position: fixed;
+      top: 20px;
+      display: flex;
+      gap: 12px;
+      z-index: 100;
+      background: rgba(15, 17, 26, 0.85);
+      backdrop-filter: blur(16px);
+      padding: 8px 16px;
+      border-radius: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+    .btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+    /* Boot Ekranı Konteyneri */
+    .boot-viewport {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+      position: relative;
+    }
+
+    .logo-container {
+      width: 320px;
+      max-width: 80vw;
+      height: auto;
+      filter: drop-shadow(0 0 40px rgba(56, 189, 248, 0.25));
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Plymouth Alt Durum Yazısı ve Progress Çubuğu */
+    .boot-status {
+      margin-top: 50px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .progress-bar-wrap {
+      width: 160px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-bar-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 40%;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--purple), transparent);
+      border-radius: 10px;
+      animation: progress-slide 1.8s ease-in-out infinite;
+    }
+
+    @keyframes progress-slide {
+      0% { left: -40%; width: 30%; }
+      50% { width: 60%; }
+      100% { left: 100%; width: 30%; }
+    }
+
+    .status-text {
+      font-size: 0.8rem;
+      color: #64748b;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    /* Monokrom Tema */
+    body.theme-mono {
+      --accent: #ffffff;
+      --purple: #ffffff;
+    }
+    body.theme-mono .logo-container {
+      filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.2));
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Kontrol Paneli -->
+  <div class="controls">
+    <button class="btn active" onclick="setTheme('neon')">Neon Caelestia</button>
+    <button class="btn" onclick="setTheme('mono')">Saf Monokrom</button>
+    <span style="border-left: 1px solid rgba(255,255,255,0.1); margin: 0 4px;"></span>
+    <button class="btn" onclick="setSpeed(0.5)">0.5x</button>
+    <button class="btn active" onclick="setSpeed(1)">1x</button>
+    <button class="btn" onclick="setSpeed(2)">2x</button>
+    <span style="border-left: 1px solid rgba(255,255,255,0.1); margin: 0 4px;"></span>
+    <button class="btn" onclick="restartBoot()">Yeniden Başlat ⟳</button>
+  </div>
+
+  <!-- Boot Görünümü -->
+  <div class="boot-viewport">
+    <!-- Canlı Animasyonlu SVG Logo -->
+    <img id="bootLogo" class="logo-container" src="noxos-boot-animation.svg" alt="NoxOS Boot Animation">
+
+    <!-- Plymouth Yükleme Barı -->
+    <div class="boot-status">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill"></div>
+      </div>
+      <div class="status-text" id="statusMessage">NoxOS 1.0 (Wayland / Caelestia) Başlatılıyor...</div>
+    </div>
+  </div>
+
+  <script>
+    function setTheme(theme) {
+      document.querySelectorAll('.controls button').forEach(b => {
+        if (b.innerText.toLowerCase().includes(theme === 'neon' ? 'neon' : 'monokrom')) {
+          b.classList.add('active');
+        } else if (b.innerText.toLowerCase().includes('neon') || b.innerText.toLowerCase().includes('monokrom')) {
+          b.classList.remove('active');
+        }
+      });
+      if (theme === 'mono') {
+        document.body.classList.add('theme-mono');
+        document.getElementById('bootLogo').style.filter = 'grayscale(1) brightness(1.2) drop-shadow(0 0 25px rgba(255,255,255,0.3))';
+      } else {
+        document.body.classList.remove('theme-mono');
+        document.getElementById('bootLogo').style.filter = 'drop-shadow(0 0 40px rgba(56, 189, 248, 0.35))';
+      }
+    }
+
+    function setSpeed(speed) {
+      document.querySelectorAll('.controls button').forEach(b => {
+        if (b.innerText === speed + 'x') b.classList.add('active');
+        else if (b.innerText.endsWith('x')) b.classList.remove('active');
+      });
+      const logo = document.getElementById('bootLogo');
+      // SVG içindeki animasyon hızını iframe/embed/style ile ölçekleme
+      logo.style.transition = `all ${0.5 / speed}s ease`;
+      const fill = document.querySelector('.progress-bar-fill');
+      fill.style.animationDuration = `${1.8 / speed}s`;
+    }
+
+    function restartBoot() {
+      const logo = document.getElementById('bootLogo');
+      logo.style.opacity = '0';
+      logo.style.transform = 'scale(0.8)';
+      document.getElementById('statusMessage').innerText = 'Sistem Yükleniyor...';
+      setTimeout(() => {
+        logo.src = 'noxos-boot-animation.svg?t=' + Date.now();
+        logo.style.opacity = '1';
+        logo.style.transform = 'scale(1)';
+        document.getElementById('statusMessage').innerText = 'NoxOS 1.0 (Wayland / Caelestia) Başlatılıyor...';
+      }, 400);
+    }
+  </script>
+</body>
+</html>
