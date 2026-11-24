@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NoxOS Resmi Logo & Vektör Vitrini</title>
+  <title>NoxOS Resmi Logo &amp; Space Grotesk Vitrini</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #07080d;
@@ -13,22 +16,26 @@
       --text: #f8fafc;
       --text-muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Space Grotesk', -apple-system, sans-serif; }
     body { background-color: var(--bg); color: var(--text); padding: 50px 20px; line-height: 1.6; }
     .container { max-width: 1250px; margin: 0 auto; }
     header { text-align: center; margin-bottom: 50px; }
-    h1 { font-size: 3rem; font-weight: 900; letter-spacing: -1px; margin-bottom: 12px; background: linear-gradient(135deg, #ffffff 0%, #38bdf8 50%, #c084fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    p.subtitle { color: var(--text-muted); font-size: 1.2rem; }
+    h1 { font-size: 3.2rem; font-weight: 800; letter-spacing: -1px; margin-bottom: 12px; background: linear-gradient(135deg, #ffffff 0%, #38bdf8 50%, #c084fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    p.subtitle { color: var(--text-muted); font-size: 1.25rem; font-weight: 500; }
     
     .section-title { font-size: 1.6rem; margin: 50px 0 25px 0; color: #fff; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
     .section-title span { color: var(--accent); }
     
+    .banner-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; padding: 40px; margin-bottom: 40px; text-align: center; }
+    .banner-preview { background: #000; border-radius: 18px; padding: 40px 20px; margin-bottom: 25px; border: 1px solid var(--border); display: flex; justify-content: center; align-items: center; }
+    .banner-preview img { max-width: 680px; width: 100%; height: auto; }
+
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px; margin-bottom: 40px; }
     .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; }
     .card:hover { transform: translateY(-6px); border-color: var(--accent); box-shadow: 0 20px 40px rgba(56, 189, 248, 0.15); }
-    .card.official { border-color: rgba(56, 189, 248, 0.6); box-shadow: 0 10px 30px rgba(56, 189, 248, 0.1); }
+    .card.official { border-color: rgba(56, 189, 248, 0.6); }
     
-    .preview { background: #000000; padding: 40px; display: flex; justify-content: center; align-items: center; min-height: 320px; border-bottom: 1px solid var(--border); position: relative; }
+    .preview { background: #000000; padding: 40px; display: flex; justify-content: center; align-items: center; min-height: 320px; border-bottom: 1px solid var(--border); }
     .preview img { width: 100%; max-width: 250px; height: auto; }
     
     .content { padding: 26px; flex: 1; display: flex; flex-direction: column; }
@@ -37,88 +44,71 @@
     .badge-purple { background: rgba(192, 132, 252, 0.2); color: #c084fc; }
     .badge-gray { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
     
-    h2 { font-size: 1.45rem; margin-bottom: 10px; color: #fff; }
+    h2 { font-size: 1.45rem; margin-bottom: 10px; color: #fff; font-weight: 700; }
     p.desc { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px; flex: 1; }
-    
-    .compare-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; padding: 35px; margin-bottom: 50px; }
-    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; margin-top: 25px; }
-    .compare-item { text-align: center; }
-    .compare-item .img-box { background: #000; border-radius: 18px; padding: 30px; margin-bottom: 15px; border: 1px solid var(--border); display: flex; justify-content: center; align-items: center; min-height: 260px; }
-    .compare-item img { max-width: 200px; width: 100%; }
-    .compare-item h4 { font-size: 1.1rem; color: #fff; margin-bottom: 5px; }
-    .compare-item p { font-size: 0.85rem; color: var(--text-muted); }
+    .link-btn { color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.9rem; }
+    .link-btn:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>NoxOS Resmi Logo &amp; Vektör Vitrini</h1>
-      <p class="subtitle">Paylaştığın Görselin Birebir Matematiksel Vektör (SVG) Çevrimi &amp; Sistem Çeşitlemeleri</p>
+      <h1>NoxOS Resmi Logo &amp; Tipografi</h1>
+      <p class="subtitle">Space Grotesk Fontu ile Yalın <strong>"NoxOS"</strong> Tipografisi ve Vektör Sembolü</p>
     </header>
 
-    <!-- Yan Yana Karşılaştırma -->
-    <div class="compare-container">
-      <h3 style="font-size: 1.4rem; color: #fff;">🔍 Orijinal Fotoğraf vs. Üretilen Vektör SVG</h3>
-      <p style="color: var(--text-muted); font-size: 0.95rem;">Piksel tabanlı raster görselden sıfır kayıplı, pürüzsüz matematiksel vektöre geçiş:</p>
-      
-      <div class="compare-grid">
-        <div class="compare-item">
-          <div class="img-box">
-            <img src="original-reference.jpg" alt="Orijinal Raster Fotoğraf">
-          </div>
-          <h4>Orijinal Fotoğraf (JPG)</h4>
-          <p>Piksel tabanlı, büyütüldüğünde bozulur (1024x1024)</p>
-        </div>
-
-        <div class="compare-item">
-          <div class="img-box" style="border-color: var(--accent);">
-            <img src="noxos-symbol-pure.svg" alt="Vektör SVG Çıktısı">
-          </div>
-          <h4 style="color: var(--accent);">NoxOS Saf Vektör (SVG)</h4>
-          <p>Sonsuz ölçeklenebilir, saf pürüzsüz vektör eğrileri</p>
-        </div>
+    <!-- Ana Yatay Logo (Header / GitHub / Panel) -->
+    <div class="banner-card">
+      <span class="badge badge-primary">Ana Yatay Logo (Horizontal Lockup)</span>
+      <h2 style="margin: 10px 0 20px 0; font-size: 1.6rem;">GitHub Banner, Web &amp; Üst Bar Formatı</h2>
+      <div class="banner-preview">
+        <img src="noxos-logo-horizontal.svg" alt="NoxOS Horizontal Logo (Space Grotesk)">
       </div>
+      <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">
+        Space Grotesk 800 Bold ağırlığı, geniş aralıklı saf tipografi ve sol sembol birlikteliği.
+      </p>
+      <a href="noxos-logo-horizontal.svg" target="_blank" class="link-btn">SVG Dosyasını Yeni Sekmede Aç ➔</a>
     </div>
 
     <!-- 3 Çeşit SVG Versiyonu -->
-    <h3 class="section-title">✨ <span>NoxOS</span> İçin Üretilen 3 Vektör Paketi</h3>
+    <h3 class="section-title">✨ <span>Space Grotesk</span> Logo Varyasyonları</h3>
     <div class="grid">
-      <!-- 1. Pure Monochrome -->
+      <!-- 1. Dikey Logo -->
       <div class="card official">
         <div class="preview">
-          <img src="noxos-symbol-pure.svg" alt="NoxOS Pure Symbol">
+          <img src="noxos-logo-stacked.svg" alt="NoxOS Stacked Logo">
         </div>
         <div class="content">
-          <span class="badge badge-primary">Resmi Sembol (Birebir Çevrim)</span>
-          <h2>Saf Monokrom Vektör</h2>
-          <p class="desc">Gönderdiğin görselin siyah zemin üzerinde saf beyaz çizgilerle birebir matematiksel rekonstrüksiyonu. Plymouth açılış ekranı ve minimalist önyükleme için idealdir.</p>
-          <a href="noxos-symbol-pure.svg" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.9rem;">SVG Dosyasını Aç ➔</a>
+          <span class="badge badge-primary">Dikey (Stacked) Format</span>
+          <h2>Saf Monokrom Dikey</h2>
+          <p class="desc">Sembol üstte, ortalanmış yalın 'NoxOS' yazısı altta. Plymouth açılış ekranı, kilit ekranı ve duvar kağıdı için standart format.</p>
+          <a href="noxos-logo-stacked.svg" target="_blank" class="link-btn">SVG Dosyasını Aç ➔</a>
         </div>
       </div>
 
-      <!-- 2. Transparent Icon -->
-      <div class="card">
-        <div class="preview" style="background: radial-gradient(circle, #1a1e2e 0%, #090a10 100%);">
-          <img src="noxos-symbol-transparent.svg" alt="NoxOS Transparent">
-        </div>
-        <div class="content">
-          <span class="badge badge-gray">Transparan / İkon Katmanı</span>
-          <h2>Şeffaf Sistem İkonu</h2>
-          <p class="desc">Arka plansız, saf vektör katmanı. Caelestia Shell görev çubuğu menü butonu, Fastfetch terminal ASCII'si ve uygulama simgesi olarak kullanım için uygundur.</p>
-          <a href="noxos-symbol-transparent.svg" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.9rem;">SVG Dosyasını Aç ➔</a>
-        </div>
-      </div>
-
-      <!-- 3. Branded Cyber/Neon -->
+      <!-- 2. Neon Gradyan Branded -->
       <div class="card">
         <div class="preview" style="background: #07080d;">
           <img src="noxos-symbol-branded.svg" alt="NoxOS Branded Edition">
         </div>
         <div class="content">
           <span class="badge badge-purple">NoxOS Caelestia Edition</span>
-          <h2>Neon Gradyan &amp; Tipografi</h2>
-          <p class="desc">NoxOS Caelestia Shell'in elektrik cyan ve lavanta gradyanı, neon ışıması ve fütüristik 'NOXOS' tipografisiyle giydirilmiş masaüstü duvar kağıdı ve marka sürümü.</p>
-          <a href="noxos-symbol-branded.svg" target="_blank" style="color: #c084fc; text-decoration: none; font-weight: 700; font-size: 0.9rem;">SVG Dosyasını Aç ➔</a>
+          <h2>Neon Gradyan Sürümü</h2>
+          <p class="desc">Elektrik cyan ve lavanta gradyanı ile hafif neon ışıması giydirilmiş, Space Grotesk tipografili fütüristik versiyon.</p>
+          <a href="noxos-symbol-branded.svg" target="_blank" class="link-btn" style="color: #c084fc;">SVG Dosyasını Aç ➔</a>
+        </div>
+      </div>
+
+      <!-- 3. Şeffaf Yatay Logo -->
+      <div class="card">
+        <div class="preview" style="background: radial-gradient(circle, #1a1e2e 0%, #090a10 100%);">
+          <img src="noxos-logo-horizontal-transparent.svg" alt="NoxOS Horizontal Transparent">
+        </div>
+        <div class="content">
+          <span class="badge badge-gray">Transparan Yatay</span>
+          <h2>Şeffaf Zemin Yatay Logo</h2>
+          <p class="desc">Siyah arka planı olmayan, herhangi bir renkli veya açık zemin üzerinde dinamik olarak rengini alan transparan SVG.</p>
+          <a href="noxos-logo-horizontal-transparent.svg" target="_blank" class="link-btn">SVG Dosyasını Aç ➔</a>
         </div>
       </div>
     </div>
