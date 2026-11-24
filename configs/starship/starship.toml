@@ -1,0 +1,59 @@
+# NoxOS Starship Material You Renkli Prompt Şablonu
+
+format = """
+[](cyan)\
+$os\
+$username\
+[](bg:blue fg:cyan)\
+$directory\
+[](bg:magenta fg:blue)\
+$git_branch\
+$git_status\
+[](bg:yellow fg:magenta)\
+$c\
+$rust\
+$golang\
+$nodejs\
+$python\
+[](bg:surface fg:yellow)\
+$cmd_duration\
+[](fg:surface)\
+$line_break\
+$character"""
+
+[os]
+disabled = false
+style = "bg:cyan fg:black"
+
+[os.symbols]
+Linux = " "
+
+[username]
+show_always = true
+style_user = "bg:cyan fg:black"
+style_root = "bg:red fg:white"
+format = '[$user]($style) '
+
+[directory]
+style = "bg:blue fg:black"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = ""
+style = "bg:magenta fg:black"
+format = '[ $symbol $branch ]($style)'
+
+[git_status]
+style = "bg:magenta fg:black"
+format = '[$all_status$ahead_behind ]($style)'
+
+[cmd_duration]
+min_time = 500
+style = "bg:surface fg:white"
+format = '[  $duration ]($style)'
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"

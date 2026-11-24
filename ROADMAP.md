@@ -1,15 +1,18 @@
-# NoxOS: Bağımsız Linux İşletim Sistemi Geliştirme Yol Haritası (Revize v3.0 - DNF5 & Flatpak)
+# NoxOS: Bağımsız Linux İşletim Sistemi Geliştirme Yol Haritası (Revize v4.0 - Master Release)
 
 **Proje Adı:** NoxOS  
 **Mimari:** `x86_64` (Saf 64-bit LFS 12.x Temeli + Enterprise-grade DNF5/RPM)  
 **Paket Yöneticisi:** **DNF5** (Modern C++ motoru, `libsolv` SAT çözücü, `.rpm` formatı, GPG imza doğrulaması)  
-**Uygulama & 32-Bit Uyumluluk:** **Flatpak** (`bubblewrap` + `ostree` + ön tanımlı Flathub deposu ile Steam, Discord, Wine desteği)  
-**Birincil Masaüstü:** **Hyprland + Caelestia Shell** (Quickshell / Qt6 QML / Matugen M3)  
+**Uygulama & 32-Bit Uyumluluk:** **Flatpak** (`flathub` entegrasyonu ile Steam, Discord, Spotify, Wine)  
+**Grafik Uygulama Mağazası:** **KDE Discover** (Kirigami / Qt6 tabanlı, Material 3 kart görünümü, Flathub + DNF birleşik desteği)  
+**Birincil Masaüstü:** **Hyprland + Caelestia Shell** (Quickshell / Qt6 QML / Matugen M3 / SWWW / OSD / Scratchpad / Pano)  
 **İkincil Masaüstü:** **KDE Plasma 6** (Qt6 ve KF6 ekosistemi)  
 **Grafik Yığını:** Wayland Native (Mesa / Vulkan / PipeWire / WirePlumber)  
-**Donanım & Firmware:** `linux-firmware` + CPU Mikrokod (Intel/AMD) + Hibrit NVIDIA desteği  
-**Init Sistemi:** `systemd` (Logind, Udev, Timesyncd, Resolved, Networkd)  
+**Donanım & Firmware:** `linux-firmware` + CPU Mikrokod (Intel/AMD) + Hibrit NVIDIA sürücüleri  
+**Init & Sistem Servisleri:** `systemd` (Logind, Udev, Timesyncd, Resolved, ZRAM Swap, Firewalld, CUPS)  
+**Terminal & Kabuk:** `Kitty` + `Starship` (Material Prompt) + `Fastfetch` (NoxOS ASCII) + `eza` + `bat` + `zoxide`  
 **Canlı Sistem (Live ISO):** OverlayFS + SquashFS (Zstd) + Hibrit UEFI/BIOS El-Torito Önyükleyici  
+**Otomasyon & CI/CD:** GitHub Actions tabanlı otomatik ISO ve paket derleme hattı  
 
 ---
 
@@ -17,7 +20,7 @@
 
 * [x] **Host Doğrulama:** `scripts/00-check-host.sh` ile LFS 12.x derleme gereksinimleri kontrolü.
 * [ ] **İzole Derleme Ortamı:**
-  * [ ] WSL2 (ext4 sanal diski) veya QEMU/Debian tabanlı Linux host ortamı.
+  * [ ] WSL2 (ext4 sanal diski), Linux VM veya GitHub Actions CI/CD ortamı.
   * [ ] Sınırlı yetkili `noxos` kullanıcısı, izole `.bashrc` ve temiz `PATH` ortamı.
   * [ ] `$NOXOS` (`/mnt/noxos`), `$NOXOS/sources` ve `$NOXOS/tools` dizinlerinin hazırlanması.
   * [ ] `NOXOS_TGT=x86_64-noxos-linux-gnu`, `LC_ALL=POSIX`, `MAKEFLAGS="-j$(nproc)"`.
@@ -50,7 +53,14 @@
   * [ ] `systemd` (Logind, Udev, Journald).
   * [ ] `systemd-timesyncd` (NTP saat senkronizasyonu - SSL hatalarını önler).
   * [ ] `systemd-resolved` (Dinamik DNS çözümleyici).
+  * [ ] `zram-generator` (Sıkıştırılmış Zstd ZRAM takas alanı - OOM donmalarını engeller).
   * [ ] `D-Bus` & `Polkit` (Yetkilendirme motoru).
+  * [ ] `firewalld` (Ağ güvenliği ve port koruması).
+  * [ ] `CUPS` & `SANE` (Yazıcı ve tarayıcı servisleri).
+* [ ] **Dosya Sistemi Birlikte Çalışabilirlik (Interoperability):**
+  * [ ] `ntfs-3g` / `ntfs3` (Windows diskleri okuma/yazma).
+  * [ ] `exfatprogs` & `dosfstools` (Flash bellek ve SD kart formatları).
+  * [ ] `udisks2` + `Tumbler` (Otomatik USB algılama ve dosya önizlemeleri).
 * [ ] **Donanım, Güç ve Laptop Yönetimi:**
   * [ ] `UPower` (Caelestia Shell batarya göstergesi için D-Bus servisi).
   * [ ] `Brightnessctl` (Ekran parlaklığı kontrolü).
@@ -62,7 +72,7 @@
   * [ ] **NVIDIA Hibrit Desteği:** `nvidia-open` / tescilli sürücü entegrasyonu, `nvidia-drm.modeset=1` ve Wayland ortam değişkenleri.
   * [ ] **Çekirdek Gömülü Modülleri (`=y`):** `CONFIG_OVERLAY_FS`, `CONFIG_SQUASHFS`, `CONFIG_ISO9660_FS`, `CONFIG_LOOP`, `CONFIG_CGROUPS`, `CONFIG_DEVTMPFS`.
 * [ ] **Ses ve Ağ:**
-  * [ ] `NetworkManager` + `iwd`.
+  * [ ] `NetworkManager` + `iwd` + `NetworkManager-wireguard` / `openvpn`.
   * [ ] `PipeWire` + `WirePlumber` (Oturum yöneticisi) + `pavucontrol`.
 
 ## Faz 6: Modern Paket Yöneticisi (DNF5 / RPM) & Flatpak
@@ -94,9 +104,12 @@
   * [ ] **Caelestia Shell (`caelestia-shell`):** Bütünleşik hap bar, morphing kontrol merkezi, ses/ışık kaydırıcıları, hava durumu, medya çalar.
   * [ ] **Matugen:** Duvar kağıdından anlık Material 3 renk paleti üreten Rust aracı.
   * [ ] **SWWW:** GPU destekli pürüzsüz dalgalı duvar kağıdı motoru.
-  * [ ] **Caelestia Yardımcı Araçları:** `playerctl` (MPRIS müzik denetimi), `socat` ve `jq` (Hyprland IPC dinleyicileri).
-  * [ ] **Klasik Uygulamalar:** `Kitty` (Terminal), `Thunar` (Dosya Yöneticisi), `Yazi` (CLI Dosya Yöneticisi), `Neovim` (Editör), `Grim` + `Slurp` + `Swappy` (Ekran görüntüsü), `MPV` (Medya), `Hyprlock` (Kilit).
+  * [ ] **Caelestia Ekosistemi:** `playerctl`, `socat`, `jq`, `cliphist` (Super+V), duvar kağıdı değiştirici (Super+W), güç menüsü (Super+X), scratchpad (Super+S).
+  * [ ] **Terminal UX:** `Kitty` + `Starship` Material You Prompt + `Fastfetch` NoxOS ASCII + `eza` + `bat` + `zoxide`.
+  * [ ] **Klasik Uygulamalar:** `Thunar`, `Yazi`, `Neovim`, `Grim` + `Slurp` + `Swappy`, `MPV`, `Hyprlock`.
   * [ ] `xdg-desktop-portal` + `xdg-desktop-portal-hyprland`.
+* [ ] **Grafik Uygulama Mağazası:**
+  * [ ] **KDE Discover (`plasma-discover`):** Kirigami Qt6 tabanlı, Material 3 kart stili, Flathub + DNF5 birleşik desteği.
 * [ ] **İkincil Ortam — KDE Plasma 6:**
   * [ ] `KDE Frameworks 6 (KF6)` + `Plasma Desktop` (KWin, Dolphin, Kate, Konsole).
   * [ ] `xdg-desktop-portal-kde`.
@@ -109,14 +122,18 @@
   * [ ] CPU mikrokod entegrasyonu (erken önyükleme katmanı).
   * [ ] USB/CD cihazını etiketle (`LABEL=NOXOS_LIVE`) bulma.
   * [ ] `filesystem.squashfs` dosyasının `loop` üzerinden bağlanması.
-  * [ ] RAM üzerinde `tmpfs` + `overlayfs` (lower=squashfs, upper=tmpfs) montajı.
-  * [ ] `switch_root` ile canlı ortama geçiş ve SDDM otomatik canlı kullanıcı (`noxos`) oturumu.
+  * [ ] RAM üzerinde `tmpfs` + `overlayfs` montajı.
+  * [ ] `switch_root` ile canlı ortama geçiş ve SDDM canlı kullanıcı (`noxos`) oturumu.
 * [ ] **Modüler NoxOS Installer (`installer/noxos-installer.py`):**
-  * [ ] Disk bölümleme (GPT, EFI Sistem Bölümü + root ext4/btrfs).
+  * [ ] Disk bölümleme (GPT, ESP FAT32 + root ext4/btrfs).
   * [ ] Masaüstü Seçimi: Caelestia Edition (Varsayılan) vs Plasma Edition.
   * [ ] DNF5 ve Flatpak hazır paket önbelleğinin kopyalanması.
   * [ ] Kullanıcı oluşturma, root parolası, saat dilimi ve GRUB UEFI kurulumu.
+* [ ] **NoxOS Welcome Uygulaması (`installer/noxos-welcome.py`):**
+  * [ ] İlk açılışta güncelleme kontrolü, tek tıkla Flathub yazılım kurulumu ve kısayol rehberi.
 * [ ] **Önyüklenebilir ISO Üretimi:**
   * [ ] `mksquashfs` ile kök sistemin sıkıştırılması (`zstd` algoritması ile).
   * [ ] GRUB EFI (`bootx64.efi` + `efiboot.img`) ve BIOS MBR hibrit önyükleme yapılandırması.
   * [ ] `xorriso` ile `NoxOS-1.0-x86_64.iso` imajının paketlenmesi.
+* [ ] **CI/CD Pipeline (`.github/workflows/build-iso.yml`):**
+  * [ ] GitHub Actions üzerinde otomatik doğrulama, derleme ve ISO üretimi.

@@ -1,0 +1,61 @@
+name: NoxOS CI/CD Build Pipeline
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  validate-and-build:
+    name: Validate Environment & Package NoxOS
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Host Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bison flex texinfo gawk \
+            xorriso squashfs-tools mtools dosfstools \
+            libelf-dev libssl-dev bc python3-pip zstd
+
+      - name: Verify LFS Host Toolchain
+        run: |
+          bash scripts/00-check-host.sh
+
+      - name: Test noxpkg & Package Integrity
+        run: |
+          python3 -c "
+          import sys
+          sys.path.insert(0, 'noxpkg')
+          from builder import create_nox_package
+          from noxpkg import NoxPkgManager
+          import os, shutil
+
+          test_dir = 'test_payload'
+          os.makedirs(f'{test_dir}/usr/bin', exist_ok=True)
+          with open(f'{test_dir}/usr/bin/nox-test', 'w') as f:
+              f.write('#!/bin/sh\necho NoxOS Test\n')
+
+          pkg = create_nox_package('ci-test', '1.0.0', 1, 'CI Test', 'x86_64', [], test_dir, 'out_ci')
+          mgr = NoxPkgManager(root_dir='mock_ci_root', db_dir='mock_ci_db')
+          assert mgr.install(pkg) == True
+          assert mgr.is_installed('ci-test') == True
+          assert mgr.remove('ci-test') == True
+          shutil.rmtree(test_dir)
+          shutil.rmtree('out_ci')
+          shutil.rmtree('mock_ci_root')
+          shutil.rmtree('mock_ci_db')
+          print('CI Package Verification Passed!')
+          "
+
+      - name: Syntax Check System Configurations
+        run: |
+          bash -n scripts/*.sh
+          bash -n configs/caelestia/*.sh
+          python3 -m py_compile installer/*.py noxpkg/*.py
