@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NoxOS Resmi Logo &amp; Space Grotesk Vitrini</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <title>NoxOS Resmi Logo &amp; Saf Vektör Space Grotesk Vitrini</title>
   <style>
     :root {
       --bg: #07080d;
@@ -16,7 +13,7 @@
       --text: #f8fafc;
       --text-muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Space Grotesk', -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body { background-color: var(--bg); color: var(--text); padding: 50px 20px; line-height: 1.6; }
     .container { max-width: 1250px; margin: 0 auto; }
     header { text-align: center; margin-bottom: 50px; }
@@ -28,7 +25,7 @@
     
     .banner-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; padding: 40px; margin-bottom: 40px; text-align: center; }
     .banner-preview { background: #000; border-radius: 18px; padding: 40px 20px; margin-bottom: 25px; border: 1px solid var(--border); display: flex; justify-content: center; align-items: center; }
-    .banner-preview img { max-width: 680px; width: 100%; height: auto; }
+    .banner-preview img { max-width: 720px; width: 100%; height: auto; }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px; margin-bottom: 40px; }
     .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; }
@@ -53,25 +50,35 @@
 <body>
   <div class="container">
     <header>
-      <h1>NoxOS Resmi Logo &amp; Tipografi</h1>
-      <p class="subtitle">Space Grotesk Fontu ile Yalın <strong>"NoxOS"</strong> Tipografisi ve Vektör Sembolü</p>
+      <h1>NoxOS Resmi Logo &amp; Saf Vektör Vitrini</h1>
+      <p class="subtitle">Space Grotesk Fontunun Orijinal Glif Eğrileriyle (Vector Path) Çizilmiş <strong>"NoxOS"</strong> Tipografisi</p>
     </header>
 
-    <!-- Ana Yatay Logo (Header / GitHub / Panel) -->
+    <!-- 1. Ana Yatay Logo (NoxOS) -->
     <div class="banner-card">
-      <span class="badge badge-primary">Ana Yatay Logo (Horizontal Lockup)</span>
-      <h2 style="margin: 10px 0 20px 0; font-size: 1.6rem;">GitHub Banner, Web &amp; Üst Bar Formatı</h2>
+      <span class="badge badge-primary">Ana Yatay Logo (Space Grotesk Vektör Eğrileri)</span>
+      <h2 style="margin: 10px 0 20px 0; font-size: 1.6rem;">NoxOS Yatay Standart Format</h2>
       <div class="banner-preview">
-        <img src="noxos-logo-horizontal.svg" alt="NoxOS Horizontal Logo (Space Grotesk)">
+        <img src="noxos-logo-horizontal.svg" alt="NoxOS Horizontal Logo (True Space Grotesk Outlines)">
       </div>
       <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 15px;">
-        Space Grotesk 800 Bold ağırlığı, geniş aralıklı saf tipografi ve sol sembol birlikteliği.
+        Harfler web fontu DEĞİLDİR; doğrudan Space Grotesk Bold fontundan çıkarılmış saf matematiksel vektör eğrileridir (path). İnternetsiz veya yazı tipi kurulu olmayan tüm cihazlarda birebir orijinal Space Grotesk olarak görünür.
       </p>
       <a href="noxos-logo-horizontal.svg" target="_blank" class="link-btn">SVG Dosyasını Yeni Sekmede Aç ➔</a>
     </div>
 
+    <!-- 2. Alternatif Büyük Harf Yatay Logo (NOXOS) -->
+    <div class="banner-card" style="margin-top: -15px;">
+      <span class="badge badge-gray">Büyük Harf Alternatifi (All-Caps)</span>
+      <h2 style="margin: 10px 0 20px 0; font-size: 1.6rem;">NOXOS Tümü Büyük Harf Formatı</h2>
+      <div class="banner-preview">
+        <img src="noxos-logo-allcaps-horizontal.svg" alt="NOXOS All-Caps Horizontal Logo">
+      </div>
+      <a href="noxos-logo-allcaps-horizontal.svg" target="_blank" class="link-btn">SVG Dosyasını Yeni Sekmede Aç ➔</a>
+    </div>
+
     <!-- 3 Çeşit SVG Versiyonu -->
-    <h3 class="section-title">✨ <span>Space Grotesk</span> Logo Varyasyonları</h3>
+    <h3 class="section-title">✨ <span>Space Grotesk</span> Diğer Formatlar</h3>
     <div class="grid">
       <!-- 1. Dikey Logo -->
       <div class="card official">
@@ -80,8 +87,8 @@
         </div>
         <div class="content">
           <span class="badge badge-primary">Dikey (Stacked) Format</span>
-          <h2>Saf Monokrom Dikey</h2>
-          <p class="desc">Sembol üstte, ortalanmış yalın 'NoxOS' yazısı altta. Plymouth açılış ekranı, kilit ekranı ve duvar kağıdı için standart format.</p>
+          <h2>NoxOS Dikey Logo</h2>
+          <p class="desc">Sembol üstte, Space Grotesk vektör eğrileriyle çizilmiş yalın 'NoxOS' yazısı altta. Plymouth açılış ekranı ve kilit ekranı için standart format.</p>
           <a href="noxos-logo-stacked.svg" target="_blank" class="link-btn">SVG Dosyasını Aç ➔</a>
         </div>
       </div>
