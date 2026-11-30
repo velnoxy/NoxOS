@@ -74,6 +74,9 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE((root / "usr/bin/noxos-welcome").stat().st_mode), 0o755)
             self.assertTrue((root / "usr/bin/nox").is_file())
             self.assertEqual(stat.S_IMODE((root / "usr/bin/nox").stat().st_mode), 0o755)
+            self.assertTrue((root / "usr/libexec/noxos/universal.py").is_file())
+            self.assertTrue((root / "etc/containers/registries.conf").is_file())
+            self.assertTrue((root / "etc/containers/policy.json").is_file())
             self.assertTrue((root / "usr/share/applications/noxos-welcome.desktop").is_file())
             self.assertTrue((root / "etc/xdg/autostart/noxos-welcome.desktop").is_file())
 

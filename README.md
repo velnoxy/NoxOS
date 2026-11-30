@@ -83,7 +83,7 @@ NoxOS/
 │   ├── plymouth/       # Plymouth boot tema varlıkları
 │   └── starship/       # Kabuk istemi ayarları
 ├── installer/          # Kurucu önizleme, Calamares modülleri ve karşılama sihirbazı
-├── packaging/          # `nox` DNF5 paket arayüzü (`nox install`) ve Faz 6 RPM spec üreticisi
+├── packaging/          # `nox` birleşik paket yöneticisi (DNF5, .deb, AUR, Flatpak, AppImage) ve RPM spec/repo araçları
 ├── sources/            # Sabitlenmiş LFS kaynak listesi ve sağlama toplamları
 └── iso/                # Canlı init, ISO üretimi ve sanal makine testleri
 ```

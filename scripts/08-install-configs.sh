@@ -53,6 +53,7 @@ scripts=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
 configs=$(realpath -e -- "$scripts/../configs")
 installer_dir=$(realpath -e -- "$scripts/../installer")
 nox_cli=$(realpath -e -- "$scripts/../packaging/nox/nox.py")
+nox_universal=$(realpath -e -- "$scripts/../packaging/nox/universal.py")
 
 install_file_into_root() {
     local mode=$1
@@ -82,6 +83,8 @@ ln -sfn ../usr/lib/os-release "$root/etc/os-release"
 
 install_into_root 0644 etc/dnf/dnf.conf etc/dnf/dnf.conf
 install_into_root 0644 etc/yum.repos.d/noxos.repo etc/yum.repos.d/noxos.repo
+install_into_root 0644 etc/containers/registries.conf etc/containers/registries.conf
+install_into_root 0644 etc/containers/policy.json etc/containers/policy.json
 install_into_root 0644 etc/rpm/macros.noxos etc/rpm/macros.noxos
 install_into_root 0644 etc/locale.conf etc/locale.conf
 install_into_root 0644 etc/vconsole.conf etc/vconsole.conf
@@ -112,6 +115,7 @@ install_into_root 0644 kitty/kitty.conf etc/skel/.config/kitty/kitty.conf
 install_into_root 0644 kitty/colors.conf etc/skel/.config/kitty/colors.conf
 install_file_into_root 0755 "$installer_dir/noxos-welcome.py" usr/bin/noxos-welcome
 install_file_into_root 0755 "$nox_cli" usr/bin/nox
+install_file_into_root 0644 "$nox_universal" usr/libexec/noxos/universal.py
 install_into_root 0644 desktop/noxos-welcome.desktop usr/share/applications/noxos-welcome.desktop
 install_into_root 0644 etc/zapret2/presets.json etc/zapret2/presets.json
 install_into_root 0644 etc/zapret2/noxos.conf etc/zapret2/noxos.conf
