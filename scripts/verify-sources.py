@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 MANIFEST = Path(__file__).resolve().parents[1] / "sources" / "lfs-12.4-systemd"
 DESKTOP_MANIFEST = Path(__file__).resolve().parents[1] / "sources" / "noxos-desktop-manifest.json"
+BLFS_MANIFEST = Path(__file__).resolve().parents[1] / "sources" / "noxos-blfs-manifest.json"
 
 
 def rows(filename):
@@ -84,9 +85,21 @@ def verify(directory, toolchain_only):
         for profile_name, packages in desktop["profiles"].items():
             if not packages or len(packages) != len(set(packages)):
                 raise ValueError(f"Masaüstü profili boş veya yinelenen paket içeriyor: {profile_name}")
+        blfs = json.loads(BLFS_MANIFEST.read_text(encoding="utf-8"))
+        graph = blfs.get("packages", {})
+        all_desktop = {pkg for packages in desktop["profiles"].values() for pkg in packages}
+        missing_graph = sorted(all_desktop - set(graph))
+        if missing_graph:
+            raise ValueError(f"BLFS manifestinde eksik paketler var: {', '.join(missing_graph)}")
+        for pkg, info in graph.items():
+            if not isinstance(info.get("phase"), int) or not info.get("upstream", "").startswith("http"):
+                raise ValueError(f"Geçersiz BLFS paket meta verisi: {pkg}")
+            unknown_deps = [dep for dep in info.get("deps", []) if dep not in graph]
+            if unknown_deps:
+                raise ValueError(f"{pkg} bilinmeyen bağımlılık içeriyor: {unknown_deps}")
         print(
-            f"LFS 12.4-systemd manifesti doğrulandı ({len(urls)} kaynak, {len(toolchain)} SHA-256) "
-            f"ve {len(desktop['profiles'])} masaüstü/font profili eşlendi."
+            f"LFS 12.4-systemd manifesti doğrulandı ({len(urls)} kaynak, {len(toolchain)} SHA-256), "
+            f"{len(desktop['profiles'])} profil ve {len(graph)} BLFS/faz paketi eşlendi."
         )
 
 

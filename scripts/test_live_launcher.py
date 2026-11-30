@@ -69,6 +69,29 @@ class LiveLauncherTests(unittest.TestCase):
             self.assertEqual(focus.returncode, 0)
             self.assertIn("hyprctl:dispatch focuswindow class:io.calamares.calamares", log.read_text(encoding="utf-8"))
 
+    def test_autostart_skips_in_rescue_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mode_file = root / "session-mode"
+            mode_file.write_text("mode=live\n", encoding="utf-8")
+            boot_mode = root / "boot-mode"
+            boot_mode.write_text("rescue\n", encoding="utf-8")
+            bins = root / "bin"
+            bins.mkdir()
+            log = root / "launch.log"
+            self.make_executable(bins, "calamares", f'printf "calamares\\n" >> "{log}"')
+            env = {
+                **os.environ,
+                "NOXOS_SESSION_MODE_FILE": str(mode_file),
+                "NOXOS_BOOT_MODE_FILE": str(boot_mode),
+                "NOXOS_INSTALLER_BIN": "calamares",
+                "XDG_RUNTIME_DIR": str(root / "run"),
+                "PATH": f"{bins}:/usr/bin:/bin",
+            }
+            res = subprocess.run([SH, SCRIPT, "--autostart"], env=env, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse(log.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

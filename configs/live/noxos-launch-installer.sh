@@ -4,6 +4,7 @@
 set -u
 
 SESSION_MODE_FILE="${NOXOS_SESSION_MODE_FILE:-/etc/noxos/session-mode}"
+BOOT_MODE_FILE="${NOXOS_BOOT_MODE_FILE:-/run/noxos/boot-mode}"
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 SHOWN_MARKER="$RUNTIME_DIR/noxos-live-installer.shown"
 INSTALLER_BIN="${NOXOS_INSTALLER_BIN:-calamares}"
@@ -28,6 +29,9 @@ if ! is_live_session; then
 fi
 
 if [ "${1:-}" = "--autostart" ]; then
+    if [ -f "$BOOT_MODE_FILE" ] && [ "$(cat "$BOOT_MODE_FILE" 2>/dev/null || true)" = "rescue" ]; then
+        exit 0
+    fi
     if [ -f "$SHOWN_MARKER" ]; then
         exit 0
     fi

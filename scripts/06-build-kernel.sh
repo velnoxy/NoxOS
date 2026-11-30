@@ -5,9 +5,16 @@ export LC_ALL=C
 die() { printf '[HATA] %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID != 0 && $(uname -sm) == 'Linux x86_64' ]] || die 'Ayrıcalıksız Linux x86_64 derleme kullanıcısı gerekli.'
-[[ $# == 2 || ( $# == 3 && $3 == --configure-only ) ]] || die 'Kullanım: 06-build-kernel.sh KAYNAK ÇIKTI [--configure-only]'
+[[ $# == 2 || ( $# == 3 && $3 == --configure-only ) || ( $# == 4 && $3 == --install-modules ) ]] ||
+    die 'Kullanım: 06-build-kernel.sh KAYNAK ÇIKTI [--configure-only | --install-modules HEDEF_KÖK]'
 archive=$(realpath -e -- "$1")
 output=$(realpath -m -- "$2")
+mode=${3:-}
+mod_root=${4:-}
+if [[ $mode == --install-modules ]]; then
+    mod_root=$(realpath -m -- "$mod_root")
+    [[ $mod_root != / ]] || die 'Modül kurulum hedefi / olamaz.'
+fi
 [[ $output != / ]] || die 'Çıktı ayrı bir derleme dizini olmalı.'
 scripts=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
 config=$scripts/../configs/kernel/live-x86_64.config
@@ -41,9 +48,9 @@ while IFS= read -r setting; do
 done < <(grep '^CONFIG_' "$config")
 printf 'Canlı açılış kernel yapılandırması doğrulandı.\n'
 
-if [[ ${3:-} == --configure-only ]]; then exit 0; fi
+if [[ $mode == --configure-only ]]; then exit 0; fi
 printf 'Kernel derleniyor (günlük: %s/kernel.log)\n' "$output"
-if ! "${build[@]}" -j "$jobs" bzImage > "$output/kernel.log" 2>&1; then
+if ! "${build[@]}" -j "$jobs" bzImage modules > "$output/kernel.log" 2>&1; then
     tail -n 35 "$output/kernel.log" >&2
     exit 1
 fi
@@ -51,5 +58,9 @@ release=$("${build[@]}" -s --no-print-directory kernelrelease)
 [[ $release == "$version-noxos" ]] || die "Beklenmeyen kernel sürümü: $release"
 install -m 0644 "$out_of_tree/arch/x86/boot/bzImage" "$output/vmlinuz-$release"
 install -m 0644 "$out_of_tree/.config" "$output/config-$release"
+if [[ $mode == --install-modules ]]; then
+    mkdir -p -- "$mod_root"
+    "${build[@]}" INSTALL_MOD_PATH="$mod_root" modules_install >> "$output/kernel.log" 2>&1
+fi
 (cd -- "$output" && sha256sum "vmlinuz-$release" "config-$release" > "$release.sha256")
 printf 'Kernel hazır: %s/vmlinuz-%s\n' "$output" "$release"

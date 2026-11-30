@@ -69,6 +69,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "etc/systemd/resolved.conf.d/dns.conf").is_file())
             self.assertTrue((root / "etc/systemd/system.conf.d/10-timeouts.conf").is_file())
             self.assertTrue((root / "etc/xdg/xdg-desktop-portal/hyprland-portals.conf").is_file())
+            self.assertTrue((root / "usr/share/backgrounds/noxos/default.png").is_file())
             self.assertTrue((root / "usr/bin/noxos-welcome").is_file())
             self.assertEqual(stat.S_IMODE((root / "usr/bin/noxos-welcome").stat().st_mode), 0o755)
             self.assertTrue((root / "usr/bin/nox").is_file())
@@ -128,6 +129,9 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "etc/calamares/modules/unpackfs.conf").is_file())
             self.assertTrue((root / "etc/calamares/modules/bootloader.conf").is_file())
             self.assertTrue((root / "etc/calamares/modules/services-systemd.conf").is_file())
+            self.assertTrue((root / "etc/calamares/modules/shellprocess-zapret2.conf").is_file())
+            partition_conf = (root / "etc/calamares/modules/partition.conf").read_text(encoding="utf-8")
+            self.assertIn("enableLuksAutomatedPartitioning: true", partition_conf)
 
     def test_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as outside, tempfile.TemporaryDirectory() as tmp:

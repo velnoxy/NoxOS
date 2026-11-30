@@ -47,6 +47,21 @@ menuentry 'NoxOS Live (Plymouth Graphical)' {
     linux /boot/vmlinuz quiet splash console=tty0
     initrd /boot/initramfs.img
 }
+menuentry 'NoxOS Live (Verify Media Integrity)' {
+    search --no-floppy --label NOXOS_LIVE --set=root
+    linux /boot/vmlinuz noxos.verify=1 console=ttyS0,115200 console=tty0
+    initrd /boot/initramfs.img
+}
+menuentry 'NoxOS Live (Rescue Mode)' {
+    search --no-floppy --label NOXOS_LIVE --set=root
+    linux /boot/vmlinuz noxos.rescue=1 systemd.unit=rescue.target console=tty0
+    initrd /boot/initramfs.img
+}
+menuentry 'NoxOS Live (Safe Graphics)' {
+    search --no-floppy --label NOXOS_LIVE --set=root
+    linux /boot/vmlinuz noxos.safe_graphics=1 console=tty0
+    initrd /boot/initramfs.img
+}
 EOF
 
 if [[ -d $rootfs ]]; then
@@ -55,6 +70,7 @@ if [[ -d $rootfs ]]; then
 else
     cp -- "$rootfs" "$tree/live/filesystem.squashfs"
 fi
+(cd -- "$tree/live" && sha256sum filesystem.squashfs > filesystem.sha256)
 grub-mkrescue -o "$stage/image.iso" "$tree" -volid NOXOS_LIVE
 boot_report=$(xorriso -indev "$stage/image.iso" -report_el_torito plain 2>&1)
 [[ $boot_report =~ El[[:blank:]]Torito[[:blank:]]boot[[:blank:]]img.*BIOS ]] &&

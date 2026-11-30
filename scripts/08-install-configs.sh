@@ -125,6 +125,7 @@ fi
 # Profil seçimi: Hyprland + Caelestia veya KDE Plasma portal/oturum dosyaları ayrılır.
 if [[ $profile == caelestia ]]; then
     install_into_root 0755 caelestia/caelestia-env.sh etc/caelestia/caelestia-env.sh
+    install_into_root 0644 caelestia/default.png usr/share/backgrounds/noxos/default.png
     install_into_root 0644 hyprland/hyprland.conf etc/skel/.config/hypr/hyprland.conf
     install_into_root 0644 hyprland/colors.conf etc/skel/.config/hypr/colors.conf
     install_into_root 0644 matugen/config.toml etc/skel/.config/matugen/config.toml

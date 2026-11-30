@@ -58,7 +58,10 @@
       "ntfs-3g",
       "exfatprogs",
       "dosfstools",
-      "udisks2"
+      "udisks2",
+      "cryptsetup",
+      "lvm2",
+      "shim"
     ],
     "caelestia": [
       "hyprland",
