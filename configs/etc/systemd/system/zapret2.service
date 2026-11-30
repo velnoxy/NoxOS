@@ -1,0 +1,14 @@
+[Unit]
+Description=NoxOS Zapret2 DPI Bypass Service
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/zapret2/noxos.conf
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/noxos-zapret2-run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

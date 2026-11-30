@@ -1,4 +1,5 @@
 # NoxOS Starship Material You Renkli Prompt Şablonu
+palette = "noxos"
 
 format = """
 [](cyan)\
@@ -57,3 +58,6 @@ format = '[  $duration ]($style)'
 [character]
 success_symbol = "[❯](bold green)"
 error_symbol = "[❯](bold red)"
+
+[palettes.noxos]
+surface = "#313244"

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "turk-telekom",
+    "label": "Turk Telekom",
+    "args": "--payload=tls_client_hello --lua-desync=multidisorder:pos=2:seqovl=1"
+  },
+  {
+    "id": "superonline",
+    "label": "Superonline",
+    "args": "--payload=tls_client_hello --lua-desync=multidisorder:pos=2:seqovl=1"
+  },
+  {
+    "id": "vodafone",
+    "label": "Vodafone",
+    "args": "--payload=tls_client_hello --lua-desync=multisplit:blob=fake_default_tls:ip_ttl=5:pos=2:nodrop:repeats=1"
+  },
+  {
+    "id": "turksat-kablonet",
+    "label": "Turksat Kablonet",
+    "args": "--payload=tls_client_hello --lua-desync=multidisorder:pos=2:seqovl=1"
+  },
+  {
+    "id": "telekom-mobil",
+    "label": "Telekom Mobil",
+    "args": "--payload=tls_client_hello --lua-desync=fake:blob=0x00000000:ip_ttl=5:repeats=1"
+  },
+  {
+    "id": "turkcell-mobil",
+    "label": "Turkcell Mobil",
+    "args": "--payload=tls_client_hello --lua-desync=multidisorder:pos=2:seqovl=1"
+  },
+  {
+    "id": "vodafone-mobil",
+    "label": "Vodafone Mobil",
+    "args": "--payload=tls_client_hello --lua-desync=multidisorder:pos=2:seqovl=1"
+  },
+  {
+    "id": "standart",
+    "label": "Standart",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=443 --in-range=-s1 --lua-desync=oob:urp=b"
+  },
+  {
+    "id": "alternatif-1",
+    "label": "Alternatif 1",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=443 --in-range=-s1 --lua-desync=oob:urp=0"
+  },
+  {
+    "id": "alternatif-2",
+    "label": "Alternatif 2",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --in-range=-s1 --lua-desync=oob:urp=0"
+  },
+  {
+    "id": "alternatif-3",
+    "label": "Alternatif 3",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --in-range=-s1 --lua-desync=oob:urp=b"
+  },
+  {
+    "id": "alternatif-4",
+    "label": "Alternatif 4",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=http_hostcase:spell=hoSt"
+  },
+  {
+    "id": "alternatif-5",
+    "label": "Alternatif 5",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=midsld:seqovl=midsld-1"
+  },
+  {
+    "id": "alternatif-6",
+    "label": "Alternatif 6",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=method+2,midsld"
+  },
+  {
+    "id": "alternatif-7",
+    "label": "Alternatif 7",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=method+2:seqovl=method+1"
+  },
+  {
+    "id": "alternatif-8",
+    "label": "Alternatif 8",
+    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=method+2:seqovl=method+1:seqovl_pattern=fake_default_http"
+  }
+]

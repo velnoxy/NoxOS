@@ -6,10 +6,15 @@ on:
   pull_request:
     branches: [ master, main ]
   workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Run ID containing the noxos-live-inputs artifact (optional)
+        required: false
+        type: string
 
 jobs:
-  validate-and-build:
-    name: Validate Environment & Package NoxOS
+  validate:
+    name: Validate Environment and Sources
     runs-on: ubuntu-24.04
 
     steps:
@@ -20,42 +25,88 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential bison flex texinfo gawk \
-            xorriso squashfs-tools mtools dosfstools \
-            libelf-dev libssl-dev bc python3-pip zstd
+            build-essential bison flex texinfo gawk
 
       - name: Verify LFS Host Toolchain
         run: |
-          bash scripts/00-check-host.sh
+          sudo bash scripts/check-host-isolated.sh "$USER" --require-tested-toolchain
 
-      - name: Test noxpkg & Package Integrity
+      - name: Test Packaging, Installer & Host Checks
         run: |
-          python3 -c "
-          import sys
-          sys.path.insert(0, 'noxpkg')
-          from builder import create_nox_package
-          from noxpkg import NoxPkgManager
-          import os, shutil
-
-          test_dir = 'test_payload'
-          os.makedirs(f'{test_dir}/usr/bin', exist_ok=True)
-          with open(f'{test_dir}/usr/bin/nox-test', 'w') as f:
-              f.write('#!/bin/sh\necho NoxOS Test\n')
-
-          pkg = create_nox_package('ci-test', '1.0.0', 1, 'CI Test', 'x86_64', [], test_dir, 'out_ci')
-          mgr = NoxPkgManager(root_dir='mock_ci_root', db_dir='mock_ci_db')
-          assert mgr.install(pkg) == True
-          assert mgr.is_installed('ci-test') == True
-          assert mgr.remove('ci-test') == True
-          shutil.rmtree(test_dir)
-          shutil.rmtree('out_ci')
-          shutil.rmtree('mock_ci_root')
-          shutil.rmtree('mock_ci_db')
-          print('CI Package Verification Passed!')
-          "
+          sudo python3 -B -m unittest discover -s scripts -p "test_*.py" -v
+          python3 -B -m unittest discover -s installer -p "test_*.py" -v
+          python3 -B -m unittest discover -s packaging/rpm -p "test_*.py" -v
+          python3 -B -m unittest discover -s packaging/nox -p "test_*.py" -v
+          python3 -B scripts/verify-sources.py
 
       - name: Syntax Check System Configurations
         run: |
-          bash -n scripts/*.sh
-          bash -n configs/caelestia/*.sh
-          python3 -m py_compile installer/*.py noxpkg/*.py
+          for script in scripts/*.sh iso/*.sh; do
+            bash -n "$script"
+          done
+          sh -n iso/live-init.sh
+          sh -n configs/etc/flatpak/flathub.setup.sh
+          sh -n configs/caelestia/caelestia-env.sh
+          sh -n configs/live/noxos-launch-installer.sh
+          sh -n configs/etc/zapret2/noxos-zapret2-run.sh
+          python3 -m py_compile installer/*.py packaging/rpm/*.py packaging/nox/*.py configs/etc/zapret2/apply-preset.py
+          python3 -c "import glob, json, tomllib, yaml, pathlib; tomllib.loads(pathlib.Path('configs/starship/starship.toml').read_text(encoding='utf-8')); tomllib.loads(pathlib.Path('configs/matugen/config.toml').read_text(encoding='utf-8')); json.loads(pathlib.Path('configs/fastfetch/config.jsonc').read_text(encoding='utf-8')); json.loads(pathlib.Path('configs/etc/zapret2/presets.json').read_text(encoding='utf-8')); json.loads(pathlib.Path('sources/noxos-desktop-manifest.json').read_text(encoding='utf-8')); [yaml.load(pathlib.Path(p).read_text(encoding='utf-8'), Loader=yaml.BaseLoader) for p in ['.github/workflows/build-iso.yml', 'installer/calamares/settings.conf', 'installer/calamares/branding/noxos/branding.desc', *glob.glob('installer/calamares/modules/*.conf')]]"
+
+  live-boot:
+    name: Build and Boot a Test ISO
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ISO and VM tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso squashfs-tools mtools \
+            busybox-static cpio kmod zstd linux-image-virtual qemu-system-x86 ovmf
+      - name: Verify BIOS and UEFI boot
+        run: |
+          kernel=$(find /boot -maxdepth 1 -name 'vmlinuz-*-generic' -print | sort -V | tail -n 1)
+          test -n "$kernel"
+          sudo install -m 0644 "$kernel" "$RUNNER_TEMP/noxos-test-kernel"
+          bash iso/test-boot.sh "$RUNNER_TEMP/noxos-test-kernel" / "${kernel#/boot/vmlinuz-}" out/smoke
+      - name: Save boot logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noxos-live-boot-logs
+          path: out/smoke/*.log
+
+  package-live-iso:
+    name: Package NoxOS Live ISO
+    if: github.event_name == 'workflow_dispatch' && inputs.build_run_id != ''
+    needs: live-boot
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: noxos-live-inputs
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+          path: build/live-inputs
+      - name: Install ISO tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso squashfs-tools mtools
+      - name: Assemble ISO and verify checksum
+        run: |
+          bash iso/build-iso.sh build/live-inputs/filesystem.squashfs build/live-inputs/vmlinuz \
+            build/live-inputs/initramfs.img out/NoxOS-x86_64.iso
+          (cd out && sha256sum -c NoxOS-x86_64.iso.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noxos-live-iso
+          if-no-files-found: error
+          path: |
+            out/NoxOS-x86_64.iso
+            out/NoxOS-x86_64.iso.sha256

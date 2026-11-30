@@ -1,0 +1,13 @@
+# NoxOS RPM makro tanımları (LFS 12.4 birleşik /usr/lib düzeni)
+%_vendor        noxos
+%_target_vendor noxos
+%dist           .nox1
+%_prefix        /usr
+%_lib           lib
+%_libdir        %{_prefix}/%{_lib}
+%_bindir        %{_prefix}/bin
+%_sbindir       %{_prefix}/sbin
+%_libexecdir    %{_prefix}/libexec
+%_sysconfdir    /etc
+%_sharedstatedir /var/lib
+%_localstatedir /var

@@ -1,0 +1,5 @@
+binutils-pass1 binutils-2.45.tar.xz
+gcc-pass1 gcc-15.2.0.tar.xz gmp-6.3.0.tar.xz mpfr-4.2.2.tar.xz mpc-1.3.1.tar.gz
+linux-api-headers linux-6.16.1.tar.xz
+glibc glibc-2.42.tar.xz glibc-2.42-fhs-1.patch
+libstdcxx-pass1 gcc-15.2.0.tar.xz

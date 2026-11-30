@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NoxOS Karşılama Sihirbazı
+Exec=/usr/bin/noxos-welcome --autostart
+Icon=noxos-logo
+Terminal=true
+X-GNOME-Autostart-Delay=1

@@ -1,0 +1,45 @@
+Window.SetBackgroundTopColor(0.03, 0.04, 0.06);
+Window.SetBackgroundBottomColor(0.03, 0.04, 0.06);
+
+logo_image = Image("logo.png");
+if (logo_image) {
+    logo_sprite = Sprite(logo_image);
+    logo_sprite.SetX(Window.GetWidth() / 2 - logo_image.GetWidth() / 2);
+    logo_sprite.SetY(Window.GetHeight() / 2 - logo_image.GetHeight() / 2 - 28);
+    logo_sprite.SetOpacity(1);
+}
+
+progress_box_width = 220;
+progress_box_height = 4;
+progress_x = Window.GetWidth() / 2 - progress_box_width / 2;
+progress_y = Window.GetHeight() / 2 + 88;
+
+fun progress_callback(duration, progress) {
+    status_image = Image.Text("NoxOS", 0.78, 0.85, 0.96, 1, "Space Grotesk 14");
+    if (status_image) {
+        status_sprite = Sprite(status_image);
+        status_sprite.SetX(Window.GetWidth() / 2 - status_image.GetWidth() / 2);
+        status_sprite.SetY(progress_y - 32);
+    }
+    if (logo_sprite) {
+        pulse = 0.82 + 0.18 * Math.Sin(progress * 6.28318);
+        logo_sprite.SetOpacity(pulse);
+    }
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+message_sprite = Sprite();
+fun message_callback(text) {
+    msg = Image.Text(text, 0.85, 0.88, 0.92, 1);
+    message_sprite.SetImage(msg);
+    message_sprite.SetX(Window.GetWidth() / 2 - msg.GetWidth() / 2);
+    message_sprite.SetY(progress_y + 20);
+}
+Plymouth.SetMessageFunction(message_callback);
+
+fun quit_callback() {
+    if (logo_sprite) {
+        logo_sprite.SetOpacity(0);
+    }
+}
+Plymouth.SetQuitFunction(quit_callback);

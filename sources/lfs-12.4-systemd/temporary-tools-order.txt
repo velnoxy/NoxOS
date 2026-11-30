@@ -1,0 +1,17 @@
+m4 m4-1.4.20.tar.xz m4
+ncurses ncurses-6.5-20250809.tgz tput
+bash bash-5.3.tar.gz bash
+coreutils coreutils-9.7.tar.xz env
+diffutils diffutils-3.12.tar.xz diff
+file file-5.46.tar.gz file
+findutils findutils-4.10.0.tar.xz find
+gawk gawk-5.3.2.tar.xz gawk
+grep grep-3.12.tar.xz grep
+gzip gzip-1.14.tar.xz gzip
+make make-4.4.1.tar.gz make
+patch patch-2.8.tar.xz patch
+sed sed-4.9.tar.xz sed
+tar tar-1.35.tar.xz tar
+xz xz-5.8.1.tar.xz xz
+binutils-pass2 binutils-2.45.tar.xz ld
+gcc-pass2 gcc-15.2.0.tar.xz gcc gmp-6.3.0.tar.xz mpfr-4.2.2.tar.xz mpc-1.3.1.tar.gz

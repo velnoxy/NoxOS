@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NoxOS'u Kur
+Name[en]=Install NoxOS
+Comment=NoxOS sistemini diske kurun
+Comment[en]=Install NoxOS to disk
+Exec=/usr/libexec/noxos-launch-installer
+Icon=noxos-logo
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

@@ -1,71 +1,51 @@
 #!/bin/sh
-# NoxOS Canlı ISO Initramfs Önyükleme Scripti (init)
-# CPU Mikrokod, Firmware, Sıkıştırılmış SquashFS ve RAM OverlayFS montajını yönetir.
-
 PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 
-# 1. Sanal Dosya Sistemlerini Bağla
-mount -t devtmpfs devtmpfs /dev
-mount -t proc proc /proc
-mount -t sysfs sysfs /sys
-mount -t tmpfs -o mode=0755 tmpfs /run
+fail() {
+    printf '[NoxOS] %s\n' "$*" >&2
+    if [ -c /dev/ttyS0 ]; then
+        printf '[NoxOS] %s\n' "$*" > /dev/ttyS0 2>/dev/null || true
+    fi
+    exec /bin/sh
+}
 
-echo "====================================================="
-echo "    NoxOS Live Boot Initializing (Kernel 6.x)       "
-echo "====================================================="
-
-ISO_LABEL="NOXOS_LIVE"
-LIVE_DEV=""
-
-# 2. CPU Mikrokod ve Donanım Firmware Doğrulaması
-if [ -d "/lib/firmware" ]; then
-    echo ">> [Hardware] Çekirdek donanım firmware'leri yüklendi."
+mkdir -p /dev /proc /sys /run /newroot || fail 'Initramfs dizinleri oluşturulamadı.'
+mount -t devtmpfs devtmpfs /dev || fail 'devtmpfs bağlanamadı.'
+if [ -c /dev/console ]; then
+    exec </dev/console >/dev/console 2>&1
+fi
+mount -t proc proc /proc || fail 'proc bağlanamadı.'
+mount -t sysfs sysfs /sys || fail 'sysfs bağlanamadı.'
+mount -t tmpfs -o mode=0755,size=75% tmpfs /run || fail 'Canlı RAM dosya sistemi bağlanamadı.'
+if [ -x /load-modules ]; then
+    /load-modules || fail 'Canlı açılış için gerekli modüller yüklenemedi.'
 fi
 
-# 3. ISO Medyasını Bul
-echo ">> CD-ROM/USB cihazı aranıyor (LABEL=$ISO_LABEL)..."
-for i in $(seq 1 15); do
-    LIVE_DEV=$(blkid -L "$ISO_LABEL" 2>/dev/null)
-    if [ -n "$LIVE_DEV" ]; then
-        echo ">> Medya bulundu: $LIVE_DEV"
-        break
-    fi
+mounts=/run/noxos/live
+mkdir -p "$mounts/media" "$mounts/squashfs" "$mounts/upper" "$mounts/work" ||
+    fail 'Canlı kök dizinleri oluşturulamadı.'
+
+remaining=30
+while [ "$remaining" -gt 0 ]; do
+    live_device=$(findfs LABEL=NOXOS_LIVE 2>/dev/null) && [ -b "$live_device" ] && break
+    live_device=
+    remaining=$((remaining - 1))
     sleep 1
 done
+[ -n "$live_device" ] || fail 'NOXOS_LIVE medyası bulunamadı.'
 
-if [ -z "$LIVE_DEV" ]; then
-    echo "!! HATA: NoxOS Live medyası bulunamadı! Acil durum kabuğuna geçiliyor..."
-    exec /bin/sh
-fi
+mount -t iso9660 -o ro "$live_device" "$mounts/media" || fail 'Canlı medya bağlanamadı.'
+squash_file=$mounts/media/live/filesystem.squashfs
+[ -f "$squash_file" ] || fail 'Canlı medyada filesystem.squashfs bulunamadı.'
+mount -t squashfs -o loop,ro "$squash_file" "$mounts/squashfs" || fail 'SquashFS bağlanamadı.'
+mount -t overlay overlay -o "lowerdir=$mounts/squashfs,upperdir=$mounts/upper,workdir=$mounts/work" /newroot ||
+    fail 'Canlı OverlayFS kökü bağlanamadı.'
 
-# 4. ISO Medyasını Mount Et
-mkdir -p /mnt/live-media
-mount -o ro "$LIVE_DEV" /mnt/live-media
-
-SQUASH_FILE="/mnt/live-media/live/filesystem.squashfs"
-if [ ! -f "$SQUASH_FILE" ]; then
-    echo "!! HATA: $SQUASH_FILE dosyası medyada bulunamadı!"
-    exec /bin/sh
-fi
-
-# 5. SquashFS'i Salt Okunur Olarak Mount Et
-mkdir -p /mnt/squashfs
-mount -t squashfs -o loop,ro "$SQUASH_FILE" /mnt/squashfs
-
-# 6. RAM Üzerinde OverlayFS (Yazılabilir Canlı Kök Dizin) Kur
-mkdir -p /mnt/overlay-ram
-mount -t tmpfs -o mode=0755,size=75% tmpfs /mnt/overlay-ram
-
-mkdir -p /mnt/overlay-ram/upper /mnt/overlay-ram/work /newroot
-mount -t overlay overlay -o lowerdir=/mnt/squashfs,upperdir=/mnt/overlay-ram/upper,workdir=/mnt/overlay-ram/work /newroot
-
-# Canlı medyayı hedef root içine taşı
-mkdir -p /newroot/mnt/live-media
-mount --move /mnt/live-media /newroot/mnt/live-media
-
-# 7. Gerçek Kök Dizine Geçiş Yap (switch_root)
-echo ">> NoxOS Canlı Masaüstüne (Hyprland + Caelestia) geçiliyor..."
-umount /run /sys /proc /dev
-
+for directory in dev sys run proc; do
+    mkdir -p "/newroot/$directory" || fail "$directory hedef dizini oluşturulamadı."
+done
+for directory in dev sys run proc; do
+    mount --move "/$directory" "/newroot/$directory" || fail "$directory hedef köke taşınamadı."
+done
 exec switch_root /newroot /sbin/init

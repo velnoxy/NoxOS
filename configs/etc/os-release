@@ -1,8 +1,8 @@
 NAME="NoxOS"
-PRETTY_NAME="NoxOS 1.0 (Rolling Release)"
+PRETTY_NAME="NoxOS Development"
 ID=noxos
 ID_LIKE="lfs"
-BUILD_ID="rolling"
+BUILD_ID="lfs-12.4-systemd"
 ANSI_COLOR="0;36"
 HOME_URL="https://noxos.org"
 SUPPORT_URL="https://github.com/noxos-linux/noxos"

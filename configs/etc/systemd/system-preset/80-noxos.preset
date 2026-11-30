@@ -1,0 +1,10 @@
+enable systemd-timesyncd.service
+enable systemd-resolved.service
+enable NetworkManager.service
+enable iwd.service
+enable bluetooth.service
+enable firewalld.service
+enable upower.service
+enable power-profiles-daemon.service
+enable cups.service
+enable sddm.service

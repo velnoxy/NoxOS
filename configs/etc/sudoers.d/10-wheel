@@ -1,0 +1,2 @@
+# NoxOS yönetici yetkisi: yalnız wheel grubu parola doğrulaması ile yönetici komutları çalıştırabilir.
+%wheel ALL=(ALL:ALL) ALL

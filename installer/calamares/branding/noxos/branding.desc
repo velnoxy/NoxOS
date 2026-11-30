@@ -1,0 +1,25 @@
+---
+componentName: noxos
+
+strings:
+    productName:         NoxOS
+    shortProductName:    NoxOS
+    version:             1.0
+    shortVersion:        1.0
+    versionedName:       NoxOS 1.0
+    shortVersionedName:  NoxOS 1.0
+    bootloaderEntryName: NoxOS
+    productUrl:          https://noxos.org
+    supportUrl:          https://github.com/noxos-linux/noxos
+
+images:
+    productLogo:         "/usr/share/plymouth/themes/noxos/logo.png"
+    productIcon:         "/usr/share/plymouth/themes/noxos/logo.png"
+
+style:
+    SidebarBackground:    "#0c0e14"
+    SidebarText:          "#e2e8f0"
+    SidebarTextCurrent:   "#89b4fa"
+    SidebarBackgroundCurrent: "#1e2230"
+
+slideshowAPI: 2

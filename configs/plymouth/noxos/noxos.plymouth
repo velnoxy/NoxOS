@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=NoxOS
+Description=NoxOS minimalist crescent and star boot theme
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/noxos
+ScriptFile=/usr/share/plymouth/themes/noxos/noxos.script

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NoxOS Karşılama Sihirbazı
+Name[en]=NoxOS Welcome
+Comment=Sistemi güncelleyin, popüler uygulamaları kurun ve kısayolları keşfedin
+Exec=/usr/bin/noxos-welcome
+Icon=noxos-logo
+Terminal=true
+Categories=System;Documentation;

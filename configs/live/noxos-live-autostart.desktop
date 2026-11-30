@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NoxOS Live Kurucu
+Exec=/usr/libexec/noxos-launch-installer --autostart
+Icon=noxos-logo
+Terminal=false
+OnlyShowIn=Hyprland;
+X-GNOME-Autostart-Delay=2
