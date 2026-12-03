@@ -164,6 +164,8 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 
 ## Faz 5: Init, Çekirdek, Donanım ve Sistem Servisleri
 
+**Durum (3 Aralık 2026):** `scripts/10-build-phase5.sh` yalnızca 12 paketi derler: `sudo`, `libmnl`, `libnfnetlink`, `libnftnl`, `jansson`, `nftables`, `libnetfilter_queue`, `luajit`, `zapret2`, `dosfstools`, `exfatprogs`, `ntfs-3g` (kaynaklar SHA-256 ile sabit). Ağ/hostname/zram dosyaları ve `systemd-networkd/resolved/timesyncd` etkinleştirmesi `08-install-configs.sh` içinde. **Doğrulama başarısız:** `iso/test-phase5-services.sh` BIOS VM testinde `nft`, `libgmp.so.10` içinde geçersiz komutla (SIGILL) çöküyor; neden olarak GMP'nin derleme makinesinin işlemcisine göre optimize edilmesi şüpheli (jenerik `--host=none-linux-gnu` derlemesi denenmedi). Bu yüzden aşağıdaki maddeler açık kalır. Faz 5'in geri kalanı (D-Bus, polkit, NetworkManager, firewalld, CUPS, UPower, PipeWire, udisks2, linux-firmware, mikrokod, cryptsetup/lvm2, shim/Secure Boot) için derleme tarifi henüz yok.
+
 * [ ] **Init Sistemi & Servisler (Systemd):**
   * [ ] `systemd` (Logind, Udev, Journald).
   * [ ] `systemd-timesyncd` (NTP saat senkronizasyonu - SSL hatalarını önler).
@@ -242,7 +244,7 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
   * [ ] **SWWW:** GPU destekli pürüzsüz dalgalı duvar kağıdı motoru.
   * [ ] **Caelestia Ekosistemi:** `playerctl`, `socat`, `jq`, `cliphist` (Super+V), duvar kağıdı değiştirici (Super+W), güç menüsü (Super+X), scratchpad (Super+S).
   * [ ] **Terminal UX:** `Kitty` + `Starship` Material You Prompt + `Fastfetch` NoxOS ASCII + `eza` + `bat` + `zoxide`.
-  * [ ] **Klasik Uygulamalar:** `Thunar`, `Yazi`, `Neovim`, `Grim` + `Slurp` + `Swappy`, `MPV`, `Hyprlock`.
+  * [ ] **Klasik Uygulamalar:** `Thunar`, `Yazi`, `Neovim`, `Grim` + `Slurp` + `Swappy`, `MPV`, `Hyprlock`, varsayılan tarayıcı olarak `Helium` (Firefox'un yerine; manifest ve `mimeapps.list` güncel, derleme tarifi açık).
   * [ ] `xdg-desktop-portal` + `xdg-desktop-portal-hyprland`.
 * [ ] **Grafik Uygulama Mağazası:**
   * [ ] **KDE Discover (`plasma-discover`):** Kirigami Qt6 tabanlı, Material 3 kart stili, Flathub + DNF5 birleşik desteği.
@@ -290,7 +292,8 @@ Minimal rootfs/ISO doğrulaması masaüstü paketlerinin tamamlanmasını beklem
   * [ ] `mksquashfs` ile kök sistemin sıkıştırılması (`zstd` algoritması ile).
   * [ ] GRUB EFI (`bootx64.efi` + `efiboot.img`) ve BIOS MBR hibrit önyükleme yapılandırması.
   * [ ] `xorriso` ile `NoxOS-1.0-x86_64.iso` imajının paketlenmesi.
-* [ ] **CI/CD Pipeline (`.github/workflows/build-iso.yml`):**
+* [ ] **CI/CD Pipeline (`.github/workflows/build-iso.yml`, ağır derleme için `build-system.yml`):**
+  * [ ] `build-system.yml` (elle başlatılır) toolchain, LFS temel sistemi, Faz 5 paketleri, kernel, QEMU servis testi, initramfs/squashfs ve ISO paketlemeyi aşamalı işlerle çalıştırır. 3 Aralık 2026'da PR #1 ile `master`'a girdi; ilk koşu build kullanıcısı UID çakışmasıyla düştü (düzeltme PR #2), ikinci koşu sürüyor. Henüz uçtan uca başarılı koşu yok.
   * [ ] GitHub Actions üzerinde otomatik doğrulama, derleme ve ISO üretimi.
   * [ ] Her shell dosyası ayrı syntax/lint kontrolünden geçsin; `bash -n scripts/*.sh` tüm dosyaları ayrı ayrı doğrulamaz. Live-init ve kullanıcı configleri de kapsansın.
   * [ ] Paket API/host izolasyonu testleri, kernel/rootfs/initramfs/ISO build çıktıları ve VM boot testleri ayrı işler ve bağımlılıklar olarak tanımlansın.
@@ -347,3 +350,5 @@ Minimal rootfs/ISO doğrulaması masaüstü paketlerinin tamamlanmasını beklem
 - **30 Kasım 2026.** Bölüm 8'in tamamı (`79/79` paket, `systemd 257.8` dahil) chroot içinde kuruldu (`verified`). `09-verify-phase4-iso.sh` ile canlı kök, `08-install-configs.sh` çıktıları ve `79` RPM spec (`50.441` tekil dosya) üretildi; `noxos-systemd-test.iso` (`1.5 GB`, `6.16.1-noxos` çekirdeği) QEMU SeaBIOS ve OVMF'de `systemd`'ye geçerek ayrık makine kimlikleriyle doğrulandı. Birim testleri (`42/42`) ve manifest kontrolleri geçti.
 - **30 Kasım 2026.** GitHub Actions ilk CI koşusu (`46457307218`) `success` tamamlandı; ardından plan denetimindeki 1-2-3-4 teknik ve kapsam boşlukları (`Secure Boot` açık, `O-01..O-04` dahil, kernel ZRAM/DM_CRYPT/NFQUEUE/SIMPLEDRM ayarları ve `--install-modules`, BLFS Faz 5-8 bağımlılık manifesti, Caelestia varsayılan arka planı `default.png`, `shellprocess-zapret2.conf` ve LUKS2 kurucu yapılandırması, mikrocode/Plymouth/kurtarma/safe-graphics/SHA-256 medya doğrulamalı initramfs ve ISO akışı, `packaging/rpm/repo_manager.py` yerel repo/GPG yöneticisi) uygulanarak doğrulandı.
 - **30 Kasım 2026.** Evrensel paket desteği (Tam Çözüm) eklendi: `packaging/nox/universal.py` ve güncellenen `packaging/nox/nox.py` ile DNF5/RPM'in yanında `.deb` -> `.rpm` dönüştürücü (`nox install ./paket.deb` / `nox deb2rpm`), izole Debian Distrobox (`--sandbox`), Arch Distrobox AUR köprüsü (`aur:<paket>` / `--aur`), Flatpak (`flatpak:<id>`) ve AppImage yönetimi eklendi; `fuse3`, `crun`, `conmon`, `slirp4netns`, `fuse-overlayfs`, `podman`, `distrobox` paketleri manifestlere, `/etc/containers/{registries.conf,policy.json}` `08-install-configs.sh` katmanına ve `CONFIG_FUSE_FS` / `CONFIG_USER_NS` / `CONFIG_VETH` / `CONFIG_BRIDGE` / `CONFIG_NF_NAT` çekirdek yapılandırmasına bağlandı.
+- **30 Kasım 2026.** Faz 5 başlangıcı (Antigravity oturumu `d36c5ecf`, sonradan `master`'a alındı): hostname, hosts, nsswitch, `systemd-networkd` (`20-wired.network`), `resolved`/`timesyncd` etkinleştirmesi ve ZRAM servisi (`noxos-zram.service`) eklendi. `10-build-phase5.sh` ve `build-phase5-chroot.sh` ile 12 paketin kaynakları SHA-256 ile sabitlendi (`libnfnetlink` ve `jansson` yeni bağımlılık). 16 zapret2 presetinin tamamı `nfqws2` ile doğrulandı. Firefox yerine Helium seçildi. Phase 5 VM servis testi başarısız: `nft` `libgmp` içinde SIGILL veriyor, neden açık.
+- **3 Aralık 2026.** Antigravity çalışması `master`'a alındı (PR #1). Ağır derlemeleri GitHub'a taşımak için `.github/workflows/build-system.yml` eklendi. İlk koşu `useradd: UID 1001 is not unique` ile düştü; build kullanıcısı UID 2001 yapıldı (PR #2) ve koşu yeniden başlatıldı. Sonuç bu kayıt yazılırken bilinmiyor. ROADMAP durumu gerçek duruma göre güncellendi.
