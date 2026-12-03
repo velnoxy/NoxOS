@@ -1,0 +1,16 @@
+[Unit]
+Description=NoxOS Zstd ZRAM Swap Setup
+Documentation=file:///etc/systemd/zram-generator.conf
+ConditionPathExists=!/usr/lib/systemd/system-generators/zram-generator
+ConditionPathExists=/sys/class/zram-control
+After=local-fs.target
+Before=swap.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/noxos-zram-setup start
+ExecStop=/usr/libexec/noxos-zram-setup stop
+
+[Install]
+WantedBy=multi-user.target

@@ -21,8 +21,8 @@ class NoxCliTests(unittest.TestCase):
             patch.object(nox.shutil, "which", side_effect=lambda t: f"/usr/bin/{t}" if t in ("dnf5", "sudo") else None),
             patch.object(nox.os, "geteuid", return_value=1000, create=True),
         ):
-            self.assertEqual(nox.build_dnf_command("install", ["kitty", "firefox"]), ["sudo", "dnf5", "install", "kitty", "firefox"])
-            self.assertEqual(nox.build_dnf_command("remove", ["firefox"]), ["sudo", "dnf5", "remove", "firefox"])
+            self.assertEqual(nox.build_dnf_command("install", ["kitty", "helium"]), ["sudo", "dnf5", "install", "kitty", "helium"])
+            self.assertEqual(nox.build_dnf_command("remove", ["helium"]), ["sudo", "dnf5", "remove", "helium"])
             self.assertEqual(
                 nox.build_dnf_command("update", [], installroot="/mnt/target"),
                 ["sudo", "dnf5", "upgrade", "--refresh", "--installroot=/mnt/target"],

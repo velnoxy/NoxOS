@@ -55,5 +55,6 @@ if [[ -f $stage/etc/gshadow ]]; then
     rm -- "$stage/etc/gshadow.new"
 fi
 
+chmod 0755 -- "$stage"
 mv -T -- "$stage" "$output"
 printf 'Canlı kök hazır: %s\n' "$output"

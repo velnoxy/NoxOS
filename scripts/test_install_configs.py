@@ -77,6 +77,12 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "usr/libexec/noxos/universal.py").is_file())
             self.assertTrue((root / "etc/containers/registries.conf").is_file())
             self.assertTrue((root / "etc/containers/policy.json").is_file())
+            self.assertEqual((root / "etc/hostname").read_text(encoding="utf-8").strip(), "noxos")
+            self.assertIn("127.0.0.1 localhost noxos", (root / "etc/hosts").read_text(encoding="utf-8"))
+            self.assertEqual(os.readlink(root / "etc/resolv.conf"), "/run/systemd/resolve/stub-resolv.conf")
+            self.assertTrue((root / "etc/systemd/network/20-wired.network").is_file())
+            self.assertTrue((root / "usr/libexec/noxos-zram-setup").is_file())
+            self.assertTrue((root / "etc/systemd/system/noxos-zram.service").is_file())
             self.assertTrue((root / "usr/share/applications/noxos-welcome.desktop").is_file())
             self.assertTrue((root / "etc/xdg/autostart/noxos-welcome.desktop").is_file())
 

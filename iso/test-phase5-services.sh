@@ -1,0 +1,112 @@
+#!/bin/bash
+set -euo pipefail
+export LC_ALL=C
+
+[[ $EUID == 0 && $# == 5 && $3 =~ ^[A-Za-z0-9._+-]+$ ]] || {
+    printf 'Kullanım: test-phase5-services.sh ROOTFS KERNEL KERNEL_SÜRÜMÜ MODÜL_KÖKÜ|- ÇIKTI\n' >&2
+    exit 1
+}
+
+rootfs=$(realpath -e -- "$1")
+kernel=$(realpath -e -- "$2")
+release=$3
+mod_root=$4
+output=$(realpath -m -- "$5")
+source_dir=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
+
+mkdir -p -- "$output"
+work=$(mktemp -d -- "$output/.noxos-p5-test.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+stage=$work/rootfs
+mkdir -p -- "$stage"
+cp -a -- "$rootfs/." "$stage/"
+
+if [[ $mod_root != - ]]; then
+    mod_root=$(realpath -e -- "$mod_root")
+    src_mods=$mod_root/lib/modules/$release
+    [[ -d $src_mods ]] || src_mods=$mod_root/usr/lib/modules/$release
+    [[ -d $src_mods ]] || { printf 'Çekirdek modülleri bulunamadı: %s\n' "$mod_root" >&2; exit 1; }
+    mkdir -p -- "$stage/usr/lib/modules"
+    rm -rf -- "$stage/usr/lib/modules/$release"
+    cp -a -- "$src_mods" "$stage/usr/lib/modules/$release"
+fi
+
+units=$stage/etc/systemd/system
+mkdir -p -- "$units/multi-user.target.wants" "$stage/usr/libexec"
+
+cat > "$stage/usr/libexec/noxos-phase5-verify" <<'EOF'
+#!/bin/sh
+set -eu
+exec > /dev/ttyS0 2>&1
+
+root_mode=$(stat -c '%a' /)
+[ "$root_mode" = "755" ] || { echo "BAD_ROOT_MODE=$root_mode"; exit 1; }
+
+for svc in systemd-resolved.service systemd-timesyncd.service systemd-networkd.service noxos-zram.service zapret2.service; do
+    state=$(systemctl is-active "$svc" || true)
+    echo "SVC $svc=$state"
+    [ "$state" = "active" ] || exit 1
+done
+
+grep -q '^/dev/zram0[[:space:]]' /proc/swaps || { echo "MISSING_ZRAM_SWAP"; cat /proc/swaps; exit 1; }
+nft list table inet noxos_zapret2 >/dev/null || { echo "MISSING_ZAPRET2_NFT"; exit 1; }
+
+[ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; exit 1; }
+grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; exit 1; }
+grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }
+
+sudo --version >/dev/null
+luajit -v >/dev/null
+mkfs.exfat -V >/dev/null
+ntfs-3g --version >/dev/null 2>&1
+command -v mkfs.fat >/dev/null
+
+if [ -d "/usr/lib/modules/$(uname -r)" ]; then
+    echo "NOXOS_MODULES_OK=$(uname -r)"
+fi
+echo "NOXOS_PHASE5_VM_OK"
+systemctl poweroff --no-block
+EOF
+chmod 0755 "$stage/usr/libexec/noxos-phase5-verify"
+
+cat > "$units/noxos-phase5-verify.service" <<'EOF'
+[Unit]
+Description=NoxOS Phase 5 Service Health Acceptance Test
+After=systemd-resolved.service systemd-timesyncd.service systemd-networkd.service noxos-zram.service zapret2.service
+Requires=systemd-resolved.service systemd-timesyncd.service systemd-networkd.service noxos-zram.service zapret2.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/noxos-phase5-verify
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sfn ../noxos-phase5-verify.service "$units/multi-user.target.wants/noxos-phase5-verify.service"
+
+bash "$source_dir/build-initramfs.sh" "$stage" "$work/initramfs.img"
+bash "$source_dir/build-iso.sh" "$stage" "$kernel" "$work/initramfs.img" "$output/noxos-phase5-test.iso"
+
+firmware=${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}
+firmware_vars=${OVMF_VARS:-/usr/share/OVMF/OVMF_VARS_4M.fd}
+cp -- "$firmware_vars" "$work/uefi-vars.fd"
+
+for mode in bios uefi; do
+    opts=()
+    if [[ $mode == uefi ]]; then
+        opts=(
+            -drive "if=pflash,unit=0,format=raw,readonly=on,file=$firmware"
+            -drive "if=pflash,unit=1,format=raw,file=$work/uefi-vars.fd"
+        )
+    fi
+    log=$output/phase5-$mode.log
+    : > "$log"
+    if ! timeout 120 qemu-system-x86_64 -machine pc,accel=tcg -m 1024 -display none -serial "file:$log" \
+        -nic user,model=e1000 -no-reboot -boot d -cdrom "$output/noxos-phase5-test.iso" "${opts[@]}" ||
+        ! grep -Fxq NOXOS_PHASE5_VM_OK < <(tr -d '\r' < "$log"); then
+        tail -n 100 "$log" >&2
+        printf '[HATA] Faz 5 VM doğrulaması başarısız (%s)\n' "$mode" >&2
+        exit 1
+    fi
+    printf 'Faz 5 VM servis sağlığı doğrulandı: %s\n' "$mode"
+done

@@ -49,6 +49,7 @@ jobs:
           sh -n configs/caelestia/caelestia-env.sh
           sh -n configs/live/noxos-launch-installer.sh
           sh -n configs/etc/zapret2/noxos-zapret2-run.sh
+          sh -n configs/etc/systemd/noxos-zram-setup.sh
           python3 -m py_compile installer/*.py packaging/rpm/*.py packaging/nox/*.py configs/etc/zapret2/apply-preset.py
           python3 -c "import glob, json, tomllib, yaml, pathlib; tomllib.loads(pathlib.Path('configs/starship/starship.toml').read_text(encoding='utf-8')); tomllib.loads(pathlib.Path('configs/matugen/config.toml').read_text(encoding='utf-8')); json.loads(pathlib.Path('configs/fastfetch/config.jsonc').read_text(encoding='utf-8')); json.loads(pathlib.Path('configs/etc/containers/policy.json').read_text(encoding='utf-8')); json.loads(pathlib.Path('configs/etc/zapret2/presets.json').read_text(encoding='utf-8')); json.loads(pathlib.Path('sources/noxos-desktop-manifest.json').read_text(encoding='utf-8')); json.loads(pathlib.Path('sources/noxos-blfs-manifest.json').read_text(encoding='utf-8')); [yaml.load(pathlib.Path(p).read_text(encoding='utf-8'), Loader=yaml.BaseLoader) for p in ['.github/workflows/build-iso.yml', 'installer/calamares/settings.conf', 'installer/calamares/branding/noxos/branding.desc', *glob.glob('installer/calamares/modules/*.conf')]]"
 
