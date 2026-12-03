@@ -21,7 +21,7 @@ concurrency:
 env:
   NOXOS_ROOT: /mnt/noxos
   KERNEL_VERSION: 6.16.1
-  BUILD_UID: "1001"
+  BUILD_UID: "2001"
   LFS_BOOK_REV: f0b3f9227374d70a90af83fc9a885bdef20e4123
   JHALFS_REV: a13fd9828b8c28d02dfde824a441cd7dd3a1643d
 
