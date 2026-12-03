@@ -38,5 +38,11 @@ table inet noxos_zapret2 {
 EOF
 
 # Seçilen preset parametreleriyle nfqws2 başlatılır (satır içi kelime ayrıştırma kasıtlı).
+LUA_ARGS=""
+for lua_script in /usr/share/zapret2/lua/zapret-lib.lua /usr/share/zapret2/lua/zapret-antidpi.lua /usr/share/zapret2/lua/zapret-auto.lua; do
+    if [ -r "$lua_script" ]; then
+        LUA_ARGS="$LUA_ARGS --lua-init=@$lua_script"
+    fi
+done
 # shellcheck disable=SC2086
-exec "$NFQWS_BIN" --qnum="$QNUM" $ZAPRET2_ARGS
+exec "$NFQWS_BIN" --qnum="$QNUM" $LUA_ARGS $ZAPRET2_ARGS

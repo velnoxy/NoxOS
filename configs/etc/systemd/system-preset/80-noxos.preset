@@ -1,5 +1,7 @@
 enable systemd-timesyncd.service
 enable systemd-resolved.service
+enable systemd-networkd.service
+enable noxos-zram.service
 enable NetworkManager.service
 enable iwd.service
 enable bluetooth.service

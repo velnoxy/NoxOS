@@ -37,46 +37,46 @@
   {
     "id": "standart",
     "label": "Standart",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=443 --in-range=-s1 --lua-desync=oob:urp=b"
+    "args": "--filter-l3=ipv4 --filter-tcp=443 --out-range=-s1 --lua-desync=oob:urp=b"
   },
   {
     "id": "alternatif-1",
     "label": "Alternatif 1",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=443 --in-range=-s1 --lua-desync=oob:urp=0"
+    "args": "--filter-l3=ipv4 --filter-tcp=443 --out-range=-s1 --lua-desync=oob:urp=0"
   },
   {
     "id": "alternatif-2",
     "label": "Alternatif 2",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --in-range=-s1 --lua-desync=oob:urp=0"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --out-range=-s1 --lua-desync=oob:urp=0"
   },
   {
     "id": "alternatif-3",
     "label": "Alternatif 3",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --in-range=-s1 --lua-desync=oob:urp=b"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --out-range=-s1 --lua-desync=oob:urp=b"
   },
   {
     "id": "alternatif-4",
     "label": "Alternatif 4",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=http_hostcase:spell=hoSt"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --payload=http_req --lua-desync=http_hostcase:spell=hoSt"
   },
   {
     "id": "alternatif-5",
     "label": "Alternatif 5",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=midsld:seqovl=midsld-1"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --payload=http_req --lua-desync=multidisorder:pos=midsld:seqovl=midsld-1"
   },
   {
     "id": "alternatif-6",
     "label": "Alternatif 6",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=method+2,midsld"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --payload=http_req --lua-desync=multidisorder:pos=method+2,midsld"
   },
   {
     "id": "alternatif-7",
     "label": "Alternatif 7",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=method+2:seqovl=method+1"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --payload=http_req --lua-desync=multidisorder:pos=method+2:seqovl=method+1"
   },
   {
     "id": "alternatif-8",
     "label": "Alternatif 8",
-    "args": "--wf-l3=ipv4 --wf-tcp-out=80 --payload=http_req --lua-desync=multidisorder:pos=method+2:seqovl=method+1:seqovl_pattern=fake_default_http"
+    "args": "--filter-l3=ipv4 --filter-tcp=80 --payload=http_req --lua-desync=multidisorder:pos=method+2:seqovl=method+1:seqovl_pattern=fake_default_http"
   }
 ]

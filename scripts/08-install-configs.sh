@@ -86,11 +86,23 @@ install_into_root 0644 etc/yum.repos.d/noxos.repo etc/yum.repos.d/noxos.repo
 install_into_root 0644 etc/containers/registries.conf etc/containers/registries.conf
 install_into_root 0644 etc/containers/policy.json etc/containers/policy.json
 install_into_root 0644 etc/rpm/macros.noxos etc/rpm/macros.noxos
+install_into_root 0644 etc/hostname etc/hostname
+install_into_root 0644 etc/hosts etc/hosts
+install_into_root 0644 etc/nsswitch.conf etc/nsswitch.conf
+ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 install_into_root 0644 etc/locale.conf etc/locale.conf
 install_into_root 0644 etc/vconsole.conf etc/vconsole.conf
 install_into_root 0644 etc/fonts/local.conf etc/fonts/local.conf
 install_into_root 0644 etc/profile.d/noxos-shell.sh etc/profile.d/noxos-shell.sh
 install_into_root 0644 etc/systemd/zram-generator.conf etc/systemd/zram-generator.conf
+install_into_root 0755 etc/systemd/noxos-zram-setup.sh usr/libexec/noxos-zram-setup
+install_into_root 0644 etc/systemd/system/noxos-zram.service etc/systemd/system/noxos-zram.service
+mkdir -p -- "$root/etc/systemd/system/multi-user.target.wants" "$root/etc/systemd/system/sysinit.target.wants"
+ln -sfn /etc/systemd/system/noxos-zram.service "$root/etc/systemd/system/multi-user.target.wants/noxos-zram.service"
+ln -sfn /usr/lib/systemd/system/systemd-resolved.service "$root/etc/systemd/system/sysinit.target.wants/systemd-resolved.service"
+ln -sfn /usr/lib/systemd/system/systemd-timesyncd.service "$root/etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service"
+ln -sfn /usr/lib/systemd/system/systemd-networkd.service "$root/etc/systemd/system/multi-user.target.wants/systemd-networkd.service"
+install_into_root 0644 etc/systemd/network/20-wired.network etc/systemd/network/20-wired.network
 install_into_root 0644 etc/systemd/logind.conf.d/lid-switch.conf etc/systemd/logind.conf.d/lid-switch.conf
 install_into_root 0644 etc/systemd/timesyncd.conf.d/ntp.conf etc/systemd/timesyncd.conf.d/ntp.conf
 install_into_root 0644 etc/systemd/resolved.conf.d/dns.conf etc/systemd/resolved.conf.d/dns.conf
