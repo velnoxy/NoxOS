@@ -198,5 +198,66 @@ build_stage networkmanager NetworkManager-1.50.0.tar.xz bash -ec '
     DESTDIR="$NOXOS_STAGE" ninja install
 '
 
+# --- Ses grubu: alsa-lib, libsndfile, lua, pipewire, wireplumber ---
+build_stage alsa-lib alsa-lib-1.2.14.tar.bz2 bash -ec '
+    ./configure --prefix=/usr --disable-static --disable-python
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# libsndfile: harici codec kütüphaneleri (flac/ogg/vorbis/opus) henüz yok. 1.2.2 C23 ile derlenmez (bool/false),
+# bu yüzden -std=gnu17.
+build_stage libsndfile libsndfile-1.2.2.tar.xz bash -ec '
+    CFLAGS="-O2 -std=gnu17" ./configure --prefix=/usr --disable-static --disable-external-libs --disable-mpeg
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# Lua 5.4: yalnızca statik kütüphane (-fPIC); WirePlumber komut dosyası motoru olarak kullanır.
+build_stage lua lua-5.4.8.tar.gz bash -ec '
+    make linux MYCFLAGS="-fPIC -DLUA_COMPAT_5_3"
+    make install INSTALL_TOP="$NOXOS_STAGE/usr" INSTALL_MAN="$NOXOS_STAGE/usr/share/man/man1"
+    mkdir -p "$NOXOS_STAGE/usr/lib/pkgconfig"
+    cat > "$NOXOS_STAGE/usr/lib/pkgconfig/lua-5.4.pc" <<PC
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+Name: Lua
+Description: Lua scripting language
+Version: 5.4.8
+Libs: -L\${libdir} -llua -lm -ldl
+Cflags: -I\${includedir}
+PC
+    ln -sf lua-5.4.pc "$NOXOS_STAGE/usr/lib/pkgconfig/lua.pc"
+'
+
+# PipeWire: BlueZ, kamera, JACK, PulseAudio köprüsü ve X11 yok; ALSA, udev ve systemd kullanıcı hizmetleri açık.
+build_stage pipewire pipewire-1.4.9.tar.gz bash -ec '
+    mkdir build
+    cd build
+    meson setup .. --prefix=/usr --buildtype=release \
+        -Dexamples=disabled -Dtests=disabled -Ddocs=disabled -Dman=disabled \
+        -Dsession-managers=[] -Dsystemd=enabled -Dsystemd-user-service=enabled \
+        -Dsystemd-system-service=disabled -Dbluez5=disabled -Dgstreamer=disabled \
+        -Dpipewire-alsa=enabled -Dpipewire-jack=disabled -Dpipewire-v4l2=disabled \
+        -Dlibcamera=disabled -Dv4l2=disabled -Dvulkan=disabled -Dffmpeg=disabled \
+        -Dlibpulse=disabled -Dsdl2=disabled -Dx11=disabled -Dx11-xfixes=disabled \
+        -Dlibusb=disabled -Droc=disabled -Davahi=disabled -Decho-cancel-webrtc=disabled \
+        -Dlv2=disabled -Dreadline=disabled -Dopus=disabled -Dlibmysofa=disabled \
+        -Dflatpak=disabled -Dpw-cat=enabled -Dsndfile=enabled -Dudev=enabled
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage wireplumber wireplumber-0.5.12.tar.gz bash -ec '
+    mkdir build
+    cd build
+    meson setup .. --prefix=/usr --buildtype=release \
+        -Dsystem-lua=true -Dintrospection=disabled -Ddoc=disabled -Dtests=false \
+        -Dsystemd=enabled -Dsystemd-user-service=true -Dsystemd-system-service=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
 touch "$state/verified"
 printf 'Faz 5 çekirdek paketleri kuruldu.\n'
