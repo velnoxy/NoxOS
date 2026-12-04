@@ -50,6 +50,13 @@ while read -r stage archive _; do
     [[ $(sed -n 's/^PACKAGE=//p' "${matches[0]}") == "$archive" ]] || die "Tarif arşivi uyuşmuyor: $stage"
     bash -n "${matches[0]}"
     install -m 0644 "${matches[0]}" "$bundle/$stage.sh"
+    if [[ $stage == gmp ]]; then
+        # GMP varsayılan olarak derleme makinesinin işlemcisine (ör. BMI2/ADX) göre derlenir;
+        # başka işlemcilerde ve QEMU taban işlemcisinde SIGILL verir. Jenerik x86-64 derle.
+        sed -i 's|--enable-cxx|--enable-cxx --host=none-linux-gnu|' "$bundle/$stage.sh"
+        grep -q -- '--host=none-linux-gnu' "$bundle/$stage.sh" || die 'GMP jenerik derleme bayrağı eklenemedi.'
+        bash -n "$bundle/$stage.sh"
+    fi
 done < "$order"
 
 install -m 0644 "$order" "$bundle/order.txt"
