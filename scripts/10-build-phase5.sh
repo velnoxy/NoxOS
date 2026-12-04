@@ -38,6 +38,11 @@ order = [
     "glib",
     "ell",
     "iwd",
+    "libndp",
+    "curl",
+    "libxml2",
+    "libxslt",
+    "networkmanager",
 ]
 for pkg in order:
     info = manifest[pkg]
