@@ -57,6 +57,13 @@ while read -r stage archive _; do
         grep -q -- '--host=none-linux-gnu' "$bundle/$stage.sh" || die 'GMP jenerik derleme bayrağı eklenemedi.'
         bash -n "$bundle/$stage.sh"
     fi
+    if [[ $stage == libffi ]]; then
+        # LFS tarifi --with-gcc-arch=native kullanır; çıktı derleme makinesinin AVX gibi komutlarını
+        # içerir ve taban işlemcilerde (QEMU qemu64 dahil) SIGILL verir. Jenerik x86-64 derle.
+        sed -i 's|--with-gcc-arch=native|--with-gcc-arch=x86-64|' "$bundle/$stage.sh"
+        grep -q -- '--with-gcc-arch=x86-64' "$bundle/$stage.sh" || die 'libffi jenerik derleme bayrağı eklenemedi.'
+        bash -n "$bundle/$stage.sh"
+    fi
 done < "$order"
 
 install -m 0644 "$order" "$bundle/order.txt"

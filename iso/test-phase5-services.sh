@@ -86,6 +86,29 @@ iwctl device list 2>&1 | grep -q wlan || {
 }
 echo "NOXOS_IWD_OK"
 
+# curl (OpenSSL) ve NetworkManager (iwd arka ucu): hizmet başlar ve sanal Wi-Fi aygıtını görür.
+curl --version 2>&1 | grep -q 'OpenSSL' || { echo "BAD_CURL_NO_OPENSSL"; exit 1; }
+NetworkManager --version >/dev/null 2>&1 || { echo "MISSING_NETWORKMANAGER"; exit 1; }
+systemctl start NetworkManager.service || {
+    echo "NM_START_FAILED"
+    systemctl status NetworkManager.service --no-pager 2>&1 | tail -15
+    journalctl -u NetworkManager.service --no-pager 2>&1 | tail -15
+    exit 1
+}
+n=0
+while [ "$n" -lt 30 ]; do
+    nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi' && break
+    n=$((n + 1))
+    sleep 1
+done
+nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi' || {
+    echo "BAD_NM_NO_WIFI"
+    nmcli device 2>&1 | tail -8
+    journalctl -u NetworkManager.service --no-pager 2>&1 | tail -20
+    exit 1
+}
+echo "NOXOS_NM_OK"
+
 [ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; exit 1; }
 grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; exit 1; }
 grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }

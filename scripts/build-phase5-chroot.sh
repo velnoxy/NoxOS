@@ -154,5 +154,49 @@ build_stage iwd iwd-3.12.tar.xz bash -ec '
     make DESTDIR="$NOXOS_STAGE" install
 '
 
+build_stage libndp libndp-1.9.tar.gz bash -ec '
+    autoreconf -fi
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage curl curl-8.23.0.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static --with-openssl --with-ca-path=/etc/ssl/certs \
+        --enable-threaded-resolver --without-libpsl
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage libxml2 libxml2-2.15.4.tar.xz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-static --without-python --with-history
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage libxslt libxslt-1.1.45.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static --without-python
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# NetworkManager: kripto arka ucu `null` (802.1X sertifika işleme yok; kablosuz 802.1X iwd ile),
+# polkit henüz yok (-Dpolkit=false), Wi-Fi arka ucu iwd.
+build_stage networkmanager NetworkManager-1.50.0.tar.xz bash -ec '
+    mkdir build
+    cd build
+    meson setup .. --prefix=/usr --buildtype=release \
+        -Dcrypto=null -Dpolkit=false -Diwd=true -Dwext=false \
+        -Dlibaudit=no -Dlibpsl=false -Dmodem_manager=false -Dnm_cloud_setup=false \
+        -Dnmtui=false -Dovs=false -Dppp=false -Dselinux=false -Dqt=false -Dteamdctl=false \
+        -Dbluez5_dun=false -Debpf=false -Dfirewalld_zone=false \
+        -Dintrospection=false -Dvapi=false -Dtests=no -Ddocs=false -Dmore_logging=false \
+        -Dsession_tracking=systemd -Dsession_tracking_consolekit=false \
+        -Dsystemdsystemunitdir=/usr/lib/systemd/system \
+        -Dconfig_dns_rc_manager_default=symlink
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
 touch "$state/verified"
 printf 'Faz 5 çekirdek paketleri kuruldu.\n'
