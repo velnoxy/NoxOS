@@ -51,6 +51,12 @@ done
 grep -q '^/dev/zram0[[:space:]]' /proc/swaps || { echo "MISSING_ZRAM_SWAP"; cat /proc/swaps; exit 1; }
 nft list table inet noxos_zapret2 >/dev/null || { echo "MISSING_ZAPRET2_NFT"; exit 1; }
 
+# D-Bus sistem veriyolu: busctl bağlantısı dbus.socket üzerinden dbus.service'i etkinleştirir.
+busctl --system --no-pager list 2>&1 | grep -q 'org.freedesktop.systemd1' || { echo "MISSING_DBUS_SYSTEM_BUS"; exit 1; }
+[ "$(systemctl is-active dbus.service)" = active ] || { echo "DBUS_NOT_ACTIVE"; exit 1; }
+id messagebus >/dev/null || { echo "MISSING_MESSAGEBUS_USER"; exit 1; }
+echo "NOXOS_DBUS_OK"
+
 [ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; exit 1; }
 grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; exit 1; }
 grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }
