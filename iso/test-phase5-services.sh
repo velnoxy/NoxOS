@@ -57,7 +57,7 @@ grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }
 
 sudo --version >/dev/null
 luajit -v >/dev/null
-mkfs.exfat -V >/dev/null
+mkfs.exfat -V 2>&1 | grep -q "exfatprogs version"
 ntfs-3g --version >/dev/null 2>&1
 command -v mkfs.fat >/dev/null
 
@@ -101,7 +101,7 @@ for mode in bios uefi; do
     fi
     log=$output/phase5-$mode.log
     : > "$log"
-    if ! timeout 120 qemu-system-x86_64 -machine pc,accel=tcg -m 1024 -display none -serial "file:$log" \
+    if ! timeout "${NOXOS_QEMU_TIMEOUT:-120}" qemu-system-x86_64 -machine "pc,accel=${NOXOS_QEMU_ACCEL:-tcg}" -m 1024 -display none -serial "file:$log" \
         -nic user,model=e1000 -no-reboot -boot d -cdrom "$output/noxos-phase5-test.iso" "${opts[@]}" ||
         ! grep -Fxq NOXOS_PHASE5_VM_OK < <(tr -d '\r' < "$log"); then
         tail -n 100 "$log" >&2
