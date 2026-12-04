@@ -217,6 +217,7 @@ jobs:
           [ -d "$modsrc" ] || modsrc=/mnt/kernel/mods/usr/lib/modules/$release
           sudo mkdir -p /mnt/out/live-rootfs/usr/lib/modules
           sudo cp -a "$modsrc" /mnt/out/live-rootfs/usr/lib/modules/
+          sudo depmod -b /mnt/out/live-rootfs "$release"
           sudo bash iso/build-initramfs.sh /mnt/out/live-rootfs /mnt/out/initramfs.img
           sudo mksquashfs /mnt/out/live-rootfs /mnt/out/filesystem.squashfs \
             -comp zstd -noappend -one-file-system
