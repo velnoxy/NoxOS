@@ -36,6 +36,8 @@ order = [
     "ntfs-3g",
     "pcre2",
     "glib",
+    "ell",
+    "iwd",
 ]
 for pkg in order:
     info = manifest[pkg]

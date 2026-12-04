@@ -29,6 +29,10 @@ if [[ $mod_root != - ]]; then
     mkdir -p -- "$stage/usr/lib/modules"
     rm -rf -- "$stage/usr/lib/modules/$release"
     cp -a -- "$src_mods" "$stage/usr/lib/modules/$release"
+    # Host'ta kmod olmayabilir (modules_install depmod'u atlar); bağımlılık dizinini hedef kökte üret.
+    if [[ ! -f $stage/usr/lib/modules/$release/modules.dep ]]; then
+        chroot "$stage" /usr/sbin/depmod -a "$release"
+    fi
 fi
 
 units=$stage/etc/systemd/system
@@ -64,6 +68,23 @@ gdbus call --system --dest org.freedesktop.DBus --object-path /org/freedesktop/D
     --method org.freedesktop.DBus.ListNames 2>&1 | grep -q 'org.freedesktop.systemd1' ||
     { echo "BAD_GLIB_GDBUS"; exit 1; }
 echo "NOXOS_GLIB_OK"
+
+# iwd + sanal Wi-Fi: mac80211_hwsim bir wlan aygıtı oluşturur, iwd onu D-Bus üzerinden görmeli.
+modprobe mac80211_hwsim radios=1 || { echo "MISSING_HWSIM_MODULE"; exit 1; }
+systemctl start iwd.service || { echo "IWD_START_FAILED"; systemctl status iwd.service --no-pager | tail -15; exit 1; }
+n=0
+while [ "$n" -lt 30 ]; do
+    iwctl device list 2>&1 | grep -q wlan && break
+    n=$((n + 1))
+    sleep 1
+done
+iwctl device list 2>&1 | grep -q wlan || {
+    echo "BAD_IWD_NO_DEVICE"
+    iwctl device list 2>&1 | tail -5
+    journalctl -u iwd.service --no-pager 2>&1 | tail -15
+    exit 1
+}
+echo "NOXOS_IWD_OK"
 
 [ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; exit 1; }
 grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; exit 1; }

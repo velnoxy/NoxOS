@@ -141,5 +141,18 @@ build_stage glib glib-2.84.4.tar.xz bash -ec '
     DESTDIR="$NOXOS_STAGE" ninja install
 '
 
+build_stage ell ell-0.83.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage iwd iwd-3.12.tar.xz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
+        --enable-external-ell --disable-manual-pages
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
 touch "$state/verified"
 printf 'Faz 5 çekirdek paketleri kuruldu.\n'
