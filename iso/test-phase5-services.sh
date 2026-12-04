@@ -57,6 +57,14 @@ busctl --system --no-pager list 2>&1 | grep -q 'org.freedesktop.systemd1' || { e
 id messagebus >/dev/null || { echo "MISSING_MESSAGEBUS_USER"; exit 1; }
 echo "NOXOS_DBUS_OK"
 
+# glib + pcre2: gdbus glib üzerinden sistem veriyoluna bağlanır.
+gio --version >/dev/null || { echo "MISSING_GLIB_GIO"; exit 1; }
+printf 'abc\n' | pcre2grep -q 'a.c' || { echo "BAD_PCRE2"; exit 1; }
+gdbus call --system --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.ListNames 2>&1 | grep -q 'org.freedesktop.systemd1' ||
+    { echo "BAD_GLIB_GDBUS"; exit 1; }
+echo "NOXOS_GLIB_OK"
+
 [ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; exit 1; }
 grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; exit 1; }
 grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }

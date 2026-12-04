@@ -34,6 +34,8 @@ order = [
     "dosfstools",
     "exfatprogs",
     "ntfs-3g",
+    "pcre2",
+    "glib",
 ]
 for pkg in order:
     info = manifest[pkg]

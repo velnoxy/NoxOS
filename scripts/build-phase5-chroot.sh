@@ -124,5 +124,22 @@ build_stage ntfs-3g ntfs-3g_ntfsprogs-2022.10.3.tgz bash -ec '
     ln -sf ntfs-3g "$NOXOS_STAGE/usr/bin/ntfs-3g.probe" 2>/dev/null || true
 '
 
+build_stage pcre2 pcre2-10.45.tar.bz2 bash -ec '
+    ./configure --prefix=/usr --docdir=/usr/share/doc/pcre2-10.45 \
+        --enable-unicode --enable-jit --enable-pcre2-16 --enable-pcre2-32 \
+        --enable-pcre2grep-libz --enable-pcre2grep-libbz2 --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage glib glib-2.84.4.tar.xz bash -ec '
+    mkdir build
+    cd build
+    meson setup .. --prefix=/usr --buildtype=release \
+        -Dintrospection=disabled -Dman-pages=disabled -Dtests=false -Dglib_debug=disabled
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
 touch "$state/verified"
 printf 'Faz 5 çekirdek paketleri kuruldu.\n'
