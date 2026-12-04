@@ -40,89 +40,147 @@ mkdir -p -- "$units/multi-user.target.wants" "$stage/usr/libexec"
 
 cat > "$stage/usr/libexec/noxos-phase5-verify" <<'EOF'
 #!/bin/sh
-set -eu
 exec > /dev/ttyS0 2>&1
 
-root_mode=$(stat -c '%a' /)
-[ "$root_mode" = "755" ] || { echo "BAD_ROOT_MODE=$root_mode"; exit 1; }
+# Her kontrol bir işlev; başarısızlıklar toplanır ve en sonda tek seferde raporlanır.
+FAILS=""
+run_check() {
+    name=$1
+    shift
+    if "$@"; then
+        echo "CHECK_OK $name"
+    else
+        echo "CHECK_FAIL $name"
+        FAILS="$FAILS $name"
+    fi
+}
 
-for svc in systemd-resolved.service systemd-timesyncd.service systemd-networkd.service noxos-zram.service zapret2.service; do
-    state=$(systemctl is-active "$svc" || true)
-    echo "SVC $svc=$state"
-    [ "$state" = "active" ] || exit 1
-done
-
-grep -q '^/dev/zram0[[:space:]]' /proc/swaps || { echo "MISSING_ZRAM_SWAP"; cat /proc/swaps; exit 1; }
-nft list table inet noxos_zapret2 >/dev/null || { echo "MISSING_ZAPRET2_NFT"; exit 1; }
+chk_base() {
+    root_mode=$(stat -c '%a' /)
+    [ "$root_mode" = "755" ] || { echo "BAD_ROOT_MODE=$root_mode"; return 1; }
+    for svc in systemd-resolved.service systemd-timesyncd.service systemd-networkd.service noxos-zram.service zapret2.service; do
+        state=$(systemctl is-active "$svc" || true)
+        echo "SVC $svc=$state"
+        [ "$state" = "active" ] || return 1
+    done
+    grep -q '^/dev/zram0[[:space:]]' /proc/swaps || { echo "MISSING_ZRAM_SWAP"; cat /proc/swaps; return 1; }
+    nft list table inet noxos_zapret2 >/dev/null || { echo "MISSING_ZAPRET2_NFT"; return 1; }
+    [ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; return 1; }
+    grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; return 1; }
+    grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; return 1; }
+}
 
 # D-Bus sistem veriyolu: busctl bağlantısı dbus.socket üzerinden dbus.service'i etkinleştirir.
-busctl --system --no-pager list 2>&1 | grep -q 'org.freedesktop.systemd1' || { echo "MISSING_DBUS_SYSTEM_BUS"; exit 1; }
-[ "$(systemctl is-active dbus.service)" = active ] || { echo "DBUS_NOT_ACTIVE"; exit 1; }
-id messagebus >/dev/null || { echo "MISSING_MESSAGEBUS_USER"; exit 1; }
-echo "NOXOS_DBUS_OK"
+chk_dbus() {
+    busctl --system --no-pager list 2>&1 | grep -q 'org.freedesktop.systemd1' || { echo "MISSING_DBUS_SYSTEM_BUS"; return 1; }
+    [ "$(systemctl is-active dbus.service)" = active ] || { echo "DBUS_NOT_ACTIVE"; return 1; }
+    id messagebus >/dev/null || { echo "MISSING_MESSAGEBUS_USER"; return 1; }
+}
 
 # glib + pcre2: gdbus glib üzerinden sistem veriyoluna bağlanır.
-gio --version >/dev/null || { echo "MISSING_GLIB_GIO"; exit 1; }
-printf 'abc\n' | pcre2grep -q 'a.c' || { echo "BAD_PCRE2"; exit 1; }
-gdbus call --system --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
-    --method org.freedesktop.DBus.ListNames 2>&1 | grep -q 'org.freedesktop.systemd1' ||
-    { echo "BAD_GLIB_GDBUS"; exit 1; }
-echo "NOXOS_GLIB_OK"
+chk_glib() {
+    gio --version >/dev/null || { echo "MISSING_GLIB_GIO"; return 1; }
+    printf 'abc\n' | pcre2grep -q 'a.c' || { echo "BAD_PCRE2"; return 1; }
+    gdbus call --system --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.ListNames 2>&1 | grep -q 'org.freedesktop.systemd1' ||
+        { echo "BAD_GLIB_GDBUS"; return 1; }
+}
 
 # iwd + sanal Wi-Fi: mac80211_hwsim bir wlan aygıtı oluşturur, iwd onu D-Bus üzerinden görmeli.
-modprobe mac80211_hwsim radios=1 || { echo "MISSING_HWSIM_MODULE"; exit 1; }
-systemctl start iwd.service || { echo "IWD_START_FAILED"; systemctl status iwd.service --no-pager | tail -15; exit 1; }
-n=0
-while [ "$n" -lt 30 ]; do
-    iwctl device list 2>&1 | grep -q wlan && break
-    n=$((n + 1))
-    sleep 1
-done
-iwctl device list 2>&1 | grep -q wlan || {
-    echo "BAD_IWD_NO_DEVICE"
-    iwctl device list 2>&1 | tail -5
-    journalctl -u iwd.service --no-pager 2>&1 | tail -15
-    exit 1
+chk_iwd() {
+    modprobe mac80211_hwsim radios=1 || { echo "MISSING_HWSIM_MODULE"; return 1; }
+    systemctl start iwd.service || { echo "IWD_START_FAILED"; systemctl status iwd.service --no-pager | tail -15; return 1; }
+    n=0
+    while [ "$n" -lt 30 ]; do
+        iwctl device list 2>&1 | grep -q wlan && break
+        n=$((n + 1))
+        sleep 1
+    done
+    iwctl device list 2>&1 | grep -q wlan || {
+        echo "BAD_IWD_NO_DEVICE"
+        iwctl device list 2>&1 | tail -5
+        journalctl -u iwd.service --no-pager 2>&1 | tail -15
+        return 1
+    }
 }
-echo "NOXOS_IWD_OK"
 
 # curl (OpenSSL) ve NetworkManager (iwd arka ucu): hizmet başlar ve sanal Wi-Fi aygıtını görür.
-curl --version 2>&1 | grep -q 'OpenSSL' || { echo "BAD_CURL_NO_OPENSSL"; exit 1; }
-NetworkManager --version >/dev/null 2>&1 || { echo "MISSING_NETWORKMANAGER"; exit 1; }
-systemctl start NetworkManager.service || {
-    echo "NM_START_FAILED"
-    systemctl status NetworkManager.service --no-pager 2>&1 | tail -15
-    journalctl -u NetworkManager.service --no-pager 2>&1 | tail -15
-    exit 1
+chk_nm() {
+    curl --version 2>&1 | grep -q 'OpenSSL' || { echo "BAD_CURL_NO_OPENSSL"; return 1; }
+    NetworkManager --version >/dev/null 2>&1 || { echo "MISSING_NETWORKMANAGER"; return 1; }
+    systemctl start NetworkManager.service || {
+        echo "NM_START_FAILED"
+        systemctl status NetworkManager.service --no-pager 2>&1 | tail -15
+        journalctl -u NetworkManager.service --no-pager 2>&1 | tail -15
+        return 1
+    }
+    n=0
+    while [ "$n" -lt 30 ]; do
+        nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi' && break
+        n=$((n + 1))
+        sleep 1
+    done
+    nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi' || {
+        echo "BAD_NM_NO_WIFI"
+        nmcli device 2>&1 | tail -8
+        journalctl -u NetworkManager.service --no-pager 2>&1 | tail -20
+        return 1
+    }
 }
-n=0
-while [ "$n" -lt 30 ]; do
-    nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi' && break
-    n=$((n + 1))
-    sleep 1
-done
-nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi' || {
-    echo "BAD_NM_NO_WIFI"
-    nmcli device 2>&1 | tail -8
-    journalctl -u NetworkManager.service --no-pager 2>&1 | tail -20
-    exit 1
+
+chk_tools() {
+    sudo --version >/dev/null || return 1
+    luajit -v >/dev/null || return 1
+    mkfs.exfat -V 2>&1 | grep -q "exfatprogs version" || return 1
+    ntfs-3g --version >/dev/null 2>&1 || return 1
+    command -v mkfs.fat >/dev/null || return 1
 }
-echo "NOXOS_NM_OK"
 
-[ -L /etc/resolv.conf ] || { echo "MISSING_RESOLV_SYMLINK"; exit 1; }
-grep -Fxq noxos /etc/hostname || { echo "BAD_HOSTNAME"; exit 1; }
-grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }
+# PipeWire + WirePlumber: ses sunucusu kök kullanıcı oturumunda başlar, WirePlumber ona bağlanır,
+# pw-cli çekirdek bilgisini okuyabilir. ALSA kütüphanesi ve libsndfile de yüklenebilmeli.
+chk_audio() {
+    pipewire --version >/dev/null 2>&1 || { echo "MISSING_PIPEWIRE"; return 1; }
+    wireplumber --version >/dev/null 2>&1 || { echo "MISSING_WIREPLUMBER"; return 1; }
+    wpctl --help >/dev/null 2>&1 || { echo "MISSING_WPCTL"; return 1; }
+    ldd /usr/bin/pw-cat 2>&1 | grep -q 'not found' && { echo "PW_CAT_MISSING_LIBS"; ldd /usr/bin/pw-cat; return 1; }
+    ls /usr/lib/libasound.so.2 >/dev/null 2>&1 || { echo "MISSING_ALSA_LIB"; return 1; }
+    export XDG_RUNTIME_DIR=/run/noxos-pw
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 0700 "$XDG_RUNTIME_DIR"
+    pipewire >/run/noxos-pipewire.log 2>&1 &
+    n=0
+    while [ "$n" -lt 20 ]; do
+        pw-cli info 0 >/dev/null 2>&1 && break
+        n=$((n + 1))
+        sleep 1
+    done
+    pw-cli info 0 >/dev/null 2>&1 || { echo "BAD_PIPEWIRE_NO_CORE"; tail -15 /run/noxos-pipewire.log; return 1; }
+    wireplumber >/run/noxos-wireplumber.log 2>&1 &
+    n=0
+    while [ "$n" -lt 20 ]; do
+        wpctl status >/dev/null 2>&1 && break
+        n=$((n + 1))
+        sleep 1
+    done
+    wpctl status >/dev/null 2>&1 || { echo "BAD_WIREPLUMBER_NO_STATUS"; tail -15 /run/noxos-wireplumber.log; return 1; }
+}
 
-sudo --version >/dev/null
-luajit -v >/dev/null
-mkfs.exfat -V 2>&1 | grep -q "exfatprogs version"
-ntfs-3g --version >/dev/null 2>&1
-command -v mkfs.fat >/dev/null
+run_check base chk_base
+run_check dbus chk_dbus
+run_check glib chk_glib
+run_check iwd chk_iwd
+run_check networkmanager chk_nm
+run_check tools chk_tools
+run_check audio chk_audio
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
 fi
-echo "NOXOS_PHASE5_VM_OK"
+if [ -n "$FAILS" ]; then
+    echo "NOXOS_PHASE5_VM_FAILED:$FAILS"
+else
+    echo "NOXOS_PHASE5_VM_OK"
+fi
 systemctl poweroff --no-block
 EOF
 chmod 0755 "$stage/usr/libexec/noxos-phase5-verify"

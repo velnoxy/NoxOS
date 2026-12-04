@@ -43,6 +43,11 @@ order = [
     "libxml2",
     "libxslt",
     "networkmanager",
+    "alsa-lib",
+    "libsndfile",
+    "lua",
+    "pipewire",
+    "wireplumber",
 ]
 for pkg in order:
     info = manifest[pkg]
