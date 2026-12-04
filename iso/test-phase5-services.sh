@@ -57,7 +57,7 @@ grep -q 'localhost noxos' /etc/hosts || { echo "BAD_HOSTS"; exit 1; }
 
 sudo --version >/dev/null
 luajit -v >/dev/null
-mkfs.exfat -V >/dev/null
+mkfs.exfat -V 2>&1 | grep -q "exfatprogs version"
 ntfs-3g --version >/dev/null 2>&1
 command -v mkfs.fat >/dev/null
 
