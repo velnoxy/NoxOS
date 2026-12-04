@@ -9,6 +9,9 @@ from pathlib import Path
 
 BASH = shutil.which("bash")
 SCRIPT = str(Path(__file__).with_name("08-install-configs.sh").resolve())
+# Git Bash on Windows cannot create the dangling absolute symlinks the script uses
+# (for example /etc/resolv.conf); those tests run on Linux, WSL and CI.
+NO_POSIX_SYMLINKS = os.name == "nt"
 
 
 @unittest.skipUnless(BASH, "Bash is required for config deployment tests")
@@ -28,6 +31,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("Bilinmeyen", bad.stderr)
 
+    @unittest.skipIf(NO_POSIX_SYMLINKS, "needs POSIX symlinks (Linux, WSL or CI)")
     def test_caelestia_installs_hyprland_and_skips_nvidia_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -97,6 +101,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertIn("ZAPRET2_ENABLED=0", (root / "etc/zapret2/noxos.conf").read_text(encoding="utf-8"))
             self.assertFalse((root / "etc/systemd/system/multi-user.target.wants/zapret2.service").exists())
 
+    @unittest.skipIf(NO_POSIX_SYMLINKS, "needs POSIX symlinks (Linux, WSL or CI)")
     def test_zapret2_preset_enables_service_and_writes_args(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -111,6 +116,7 @@ class InstallConfigsTests(unittest.TestCase):
                 "/etc/systemd/system/zapret2.service",
             )
 
+    @unittest.skipIf(NO_POSIX_SYMLINKS, "needs POSIX symlinks (Linux, WSL or CI)")
     def test_plasma_with_nvidia_and_live_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
