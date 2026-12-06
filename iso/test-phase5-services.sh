@@ -40,7 +40,15 @@ mkdir -p -- "$units/multi-user.target.wants" "$stage/usr/libexec"
 
 cat > "$stage/usr/libexec/noxos-phase5-verify" <<'EOF'
 #!/bin/sh
-exec > /dev/ttyS0 2>&1
+exec > /dev/ttyS1 2>&1
+
+# Hizmet başlatma zaman aşımına uğrarsa ya da başarısız olursa durumu ve günlüğü yazdır.
+diag() {
+    echo "DIAG $1"
+    systemctl status "$1" --no-pager 2>&1 | tail -12
+    journalctl -u "$1" --no-pager 2>&1 | tail -20
+    systemctl list-jobs --no-pager 2>&1 | head -10
+}
 
 # Her kontrol bir işlev; başarısızlıklar toplanır ve en sonda tek seferde raporlanır.
 FAILS=""
@@ -89,7 +97,7 @@ chk_glib() {
 # iwd + sanal Wi-Fi: mac80211_hwsim bir wlan aygıtı oluşturur, iwd onu D-Bus üzerinden görmeli.
 chk_iwd() {
     modprobe mac80211_hwsim radios=1 || { echo "MISSING_HWSIM_MODULE"; return 1; }
-    systemctl start iwd.service || { echo "IWD_START_FAILED"; systemctl status iwd.service --no-pager | tail -15; return 1; }
+    timeout 60 systemctl start iwd.service || { echo "IWD_START_FAILED"; diag iwd.service; return 1; }
     n=0
     while [ "$n" -lt 30 ]; do
         iwctl device list 2>&1 | grep -q wlan && break
@@ -108,7 +116,7 @@ chk_iwd() {
 chk_nm() {
     curl --version 2>&1 | grep -q 'OpenSSL' || { echo "BAD_CURL_NO_OPENSSL"; return 1; }
     NetworkManager --version >/dev/null 2>&1 || { echo "MISSING_NETWORKMANAGER"; return 1; }
-    systemctl start NetworkManager.service || {
+    timeout 60 systemctl start NetworkManager.service || {
         echo "NM_START_FAILED"
         systemctl status NetworkManager.service --no-pager 2>&1 | tail -15
         journalctl -u NetworkManager.service --no-pager 2>&1 | tail -15
@@ -165,6 +173,71 @@ chk_audio() {
     wpctl status >/dev/null 2>&1 || { echo "BAD_WIREPLUMBER_NO_STATUS"; tail -15 /run/noxos-wireplumber.log; return 1; }
 }
 
+# PAM: pam_unix yığını ve pam_systemd oturumu; su, PAM üzerinden hedef kullanıcıya geçebilmeli.
+chk_pam() {
+    [ -f /usr/lib/security/pam_unix.so ] || { echo "MISSING_PAM_UNIX"; return 1; }
+    [ -f /etc/pam.d/system-auth ] || { echo "MISSING_PAM_CONFIG"; return 1; }
+    ldd /usr/lib/security/pam_systemd.so 2>&1 | grep -q 'not found' && { echo "PAM_SYSTEMD_MISSING_LIBS"; return 1; }
+    ldd /usr/lib/systemd/systemd-logind 2>&1 | grep -q libpam || { echo "LOGIND_NO_PAM"; return 1; }
+    out=$(su -s /bin/sh -c 'echo pam-ok' nobody 2>&1) || { echo "BAD_SU_PAM: $out"; return 1; }
+    [ "$out" = "pam-ok" ] || { echo "BAD_SU_OUTPUT: $out"; return 1; }
+    ldd /usr/bin/passwd 2>&1 | grep -q libpam || { echo "SHADOW_NO_PAM"; return 1; }
+}
+
+# polkit: polkitd D-Bus üzerinden eylem listesini verir (systemd'nin politika dosyaları görünmeli).
+chk_polkit() {
+    pkaction --version >/dev/null 2>&1 || { echo "MISSING_PKACTION"; return 1; }
+    timeout 60 systemctl start polkit.service || { echo "POLKIT_START_FAILED"; diag polkit.service; return 1; }
+    pkaction --action-id org.freedesktop.systemd1.manage-units >/dev/null 2>&1 || { echo "BAD_POLKIT_ACTIONS"; return 1; }
+}
+
+# Disk: udisks2 hizmeti, cryptsetup/lvm2 araçları.
+chk_storage() {
+    cryptsetup --version >/dev/null 2>&1 || { echo "MISSING_CRYPTSETUP"; return 1; }
+    lvm version >/dev/null 2>&1 || { echo "MISSING_LVM2"; return 1; }
+    dmsetup --version >/dev/null 2>&1 || { echo "MISSING_DMSETUP"; return 1; }
+    timeout 60 systemctl start udisks2.service || { echo "UDISKS2_START_FAILED"; diag udisks2.service; return 1; }
+    udisksctl status >/dev/null 2>&1 || { echo "BAD_UDISKSCTL"; journalctl -u udisks2.service --no-pager 2>&1 | tail -10; return 1; }
+}
+
+# Güç: UPower ve power-profiles-daemon hizmetleri başlar.
+chk_power() {
+    timeout 60 systemctl start upower.service || { echo "UPOWER_START_FAILED"; diag upower.service; return 1; }
+    upower -e >/dev/null 2>&1 || { echo "BAD_UPOWER"; return 1; }
+    timeout 60 systemctl --job-mode=ignore-dependencies start power-profiles-daemon.service || { echo "PPD_START_FAILED"; diag power-profiles-daemon.service; return 1; }
+    [ "$(systemctl is-active power-profiles-daemon.service)" = active ] || { echo "PPD_NOT_ACTIVE"; return 1; }
+    brightnessctl --version >/dev/null 2>&1 || { echo "MISSING_BRIGHTNESSCTL"; return 1; }
+}
+
+# firewalld: hizmet D-Bus üzerinden çalışır; firewall-cmd --state "running" demeli.
+chk_firewall() {
+    timeout 60 systemctl --job-mode=ignore-dependencies start firewalld.service || { echo "FIREWALLD_START_FAILED"; diag firewalld.service; return 1; }
+    n=0
+    while [ "$n" -lt 20 ]; do
+        [ "$(firewall-cmd --state 2>/dev/null)" = running ] && break
+        n=$((n + 1))
+        sleep 1
+    done
+    [ "$(firewall-cmd --state 2>/dev/null)" = running ] || { echo "BAD_FIREWALLD_STATE"; diag firewalld.service; return 1; }
+}
+
+# Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
+chk_system() {
+    bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
+    git --version >/dev/null 2>&1 || { echo "MISSING_GIT"; return 1; }
+    [ -s /etc/ssl/certs/ca-certificates.crt ] || { echo "MISSING_CA_BUNDLE"; return 1; }
+    openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt >/dev/null 2>&1 || true
+    ls /etc/ssl/certs/*.0 >/dev/null 2>&1 || { echo "MISSING_CA_HASH_LINKS"; return 1; }
+    efibootmgr --version >/dev/null 2>&1 || { echo "MISSING_EFIBOOTMGR"; return 1; }
+    [ -f /usr/share/shim/shimx64.efi ] || { echo "MISSING_SHIM"; return 1; }
+    plymouth --help >/dev/null 2>&1 || { echo "MISSING_PLYMOUTH"; return 1; }
+    python3 -c 'import dbus, gi, nftables' 2>&1 || { echo "BAD_FIREWALLD_PY_DEPS"; return 1; }
+    [ -f /usr/lib/firmware/regulatory.db ] || { echo "MISSING_REGULATORY_DB"; return 1; }
+    ls /usr/lib/firmware/intel/iwlwifi/* >/dev/null 2>&1 || { echo "MISSING_IWLWIFI_FW"; return 1; }
+    ls /usr/lib/firmware/intel-ucode/* >/dev/null 2>&1 || { echo "MISSING_INTEL_UCODE"; return 1; }
+    ls /usr/lib/firmware/amd-ucode/* >/dev/null 2>&1 || { echo "MISSING_AMD_UCODE"; return 1; }
+}
+
 run_check base chk_base
 run_check dbus chk_dbus
 run_check glib chk_glib
@@ -172,6 +245,12 @@ run_check iwd chk_iwd
 run_check networkmanager chk_nm
 run_check tools chk_tools
 run_check audio chk_audio
+run_check pam chk_pam
+run_check polkit chk_polkit
+run_check storage chk_storage
+run_check power chk_power
+run_check firewall chk_firewall
+run_check system chk_system
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
@@ -216,11 +295,17 @@ for mode in bios uefi; do
         )
     fi
     log=$output/phase5-$mode.log
+    vlog=$output/phase5-$mode.verify.log
     : > "$log"
-    if ! timeout "${NOXOS_QEMU_TIMEOUT:-120}" qemu-system-x86_64 -machine "pc,accel=${NOXOS_QEMU_ACCEL:-tcg}" -m 1024 -display none -serial "file:$log" \
+    : > "$vlog"
+    # ttyS0 konsoldur (getty/plymouth devralır, çıktı kaybolabilir); doğrulama sonuçları ayrı ttyS1'e yazılır.
+    if ! timeout "${NOXOS_QEMU_TIMEOUT:-120}" qemu-system-x86_64 -machine "pc,accel=${NOXOS_QEMU_ACCEL:-tcg}" -m 1024 -display none \
+        -serial "file:$log" -serial "file:$vlog" \
         -nic user,model=e1000 -no-reboot -boot d -cdrom "$output/noxos-phase5-test.iso" "${opts[@]}" ||
-        ! grep -Fxq NOXOS_PHASE5_VM_OK < <(tr -d '\r' < "$log"); then
-        tail -n 100 "$log" >&2
+        ! grep -Fxq NOXOS_PHASE5_VM_OK < <(tr -d '\r' < "$vlog"); then
+        tr -d '\r' < "$vlog" | tail -n 120 >&2
+        echo '--- konsol (son 40 satır) ---' >&2
+        tail -n 40 "$log" >&2
         printf '[HATA] Faz 5 VM doğrulaması başarısız (%s)\n' "$mode" >&2
         exit 1
     fi
