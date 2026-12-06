@@ -221,6 +221,74 @@ chk_firewall() {
     [ "$(firewall-cmd --state 2>/dev/null)" = running ] || { echo "BAD_FIREWALLD_STATE"; diag firewalld.service; return 1; }
 }
 
+# RPM/DNF5: yerel imzalı depo ile kurulum; imzasız paket ve bozuk repomd reddedilmeli (Faz 6 geçiş koşulu).
+chk_dnf() {
+    rpm --version >/dev/null 2>&1 || { echo "MISSING_RPM"; return 1; }
+    dnf5 --version >/dev/null 2>&1 || { echo "MISSING_DNF5"; return 1; }
+    createrepo_c --version >/dev/null 2>&1 || { echo "MISSING_CREATEREPO_C"; return 1; }
+    gpg --version >/dev/null 2>&1 || { echo "MISSING_GPG"; return 1; }
+    w=/tmp/dnftest
+    mkdir -p "$w/gnupg" "$w/repo" "$w/repos.d" "$w/rpmb"
+    chmod 700 "$w/gnupg"
+    export GNUPGHOME=$w/gnupg
+    gpg --batch --pinentry-mode loopback --passphrase '' \
+        --quick-gen-key 'NoxOS Test <test@noxos.invalid>' ed25519 sign never >"$w/gpg.log" 2>&1 \
+        || { echo "GPG_KEYGEN_FAILED"; tail -5 "$w/gpg.log"; return 1; }
+    gpg --batch --export --armor > "$w/key.asc"
+    for n in signed unsigned; do
+        cat > "$w/nox-test-$n.spec" <<SPEC
+Name: nox-test-$n
+Version: 1
+Release: 1
+Summary: NoxOS dnf5 test package ($n)
+License: MIT
+BuildArch: noarch
+%description
+Test package.
+%install
+mkdir -p %{buildroot}/usr/share/nox-test
+echo $n > %{buildroot}/usr/share/nox-test/$n
+%files
+/usr/share/nox-test/$n
+SPEC
+        rpmbuild -bb --define "_topdir $w/rpmb" --define '__os_install_post %{nil}' \
+            "$w/nox-test-$n.spec" >"$w/rpmbuild-$n.log" 2>&1 \
+            || { echo "RPMBUILD_FAILED_$n"; tail -10 "$w/rpmbuild-$n.log"; return 1; }
+    done
+    rpmsign --addsign --define "_gpg_name NoxOS Test" --define "_gpg_path $w/gnupg" \
+        "$w/rpmb/RPMS/noarch/nox-test-signed-1-1.noarch.rpm" >"$w/rpmsign.log" 2>&1 \
+        || { echo "RPMSIGN_FAILED"; tail -10 "$w/rpmsign.log"; return 1; }
+    cp "$w"/rpmb/RPMS/noarch/*.rpm "$w/repo/"
+    createrepo_c "$w/repo" >"$w/createrepo.log" 2>&1 || { echo "CREATEREPO_FAILED"; tail -5 "$w/createrepo.log"; return 1; }
+    gpg --batch --yes --detach-sign --armor "$w/repo/repodata/repomd.xml" \
+        || { echo "REPOMD_SIGN_FAILED"; return 1; }
+    cat > "$w/repos.d/test.repo" <<REPO
+[nox-test]
+name=NoxOS test
+baseurl=file://$w/repo
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file://$w/key.asc
+REPO
+    dnf() { dnf5 --setopt=reposdir="$w/repos.d" --setopt=cachedir="$w/cache" --setopt=logdir="$w" \
+        --installroot="$w/root" --releasever=1 --no-plugins -y "$@"; }
+    dnf install nox-test-signed >"$w/dnf-signed.log" 2>&1 \
+        || { echo "DNF_INSTALL_SIGNED_FAILED"; tail -15 "$w/dnf-signed.log"; return 1; }
+    [ "$(cat "$w/root/usr/share/nox-test/signed" 2>/dev/null)" = signed ] || { echo "DNF_SIGNED_FILE_MISSING"; return 1; }
+    rpm --root "$w/root" -q nox-test-signed >/dev/null 2>&1 || { echo "RPMDB_MISSING_SIGNED"; return 1; }
+    if dnf install nox-test-unsigned >"$w/dnf-unsigned.log" 2>&1; then
+        echo "UNSIGNED_PACKAGE_WAS_ACCEPTED"; tail -10 "$w/dnf-unsigned.log"; return 1
+    fi
+    [ -e "$w/root/usr/share/nox-test/unsigned" ] && { echo "UNSIGNED_FILE_INSTALLED"; return 1; }
+    # repomd.xml imzası geçersizse depo reddedilmeli.
+    echo " " >> "$w/repo/repodata/repomd.xml"
+    if dnf --refresh makecache >"$w/dnf-tamper.log" 2>&1; then
+        echo "TAMPERED_REPOMD_WAS_ACCEPTED"; tail -10 "$w/dnf-tamper.log"; return 1
+    fi
+    dnf remove nox-test-signed >"$w/dnf-remove.log" 2>&1 || true
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -251,6 +319,7 @@ run_check storage chk_storage
 run_check power chk_power
 run_check firewall chk_firewall
 run_check system chk_system
+run_check dnf chk_dnf
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
