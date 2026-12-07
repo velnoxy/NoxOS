@@ -28,7 +28,7 @@ def write_local_repo_file(repo_dir: Path, output_file: Path, key_file: Path, gpg
     return output_file
 
 
-def generate_gpg_key(gnupghome: Path, key_out: Path, uid: str = "NoxOS Release Signing <releng@noxos.org>") -> Path:
+def generate_gpg_key(gnupghome: Path, key_out: Path, uid: str = "NoxOS Package Signing <depo@velnoxy.lol>") -> Path:
     if shutil.which("gpg") is None:
         raise FileNotFoundError("gpg komutu bulunamadı.")
     gnupghome.mkdir(parents=True, exist_ok=True)
