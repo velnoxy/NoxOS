@@ -195,16 +195,21 @@ build_stage createrepo_c createrepo_c-1.2.6.tar.gz bash -ec '
     make DESTDIR="$NOXOS_STAGE" install
 '
 
-# dnf5: yalnızca komut satırı. D-Bus arka plan hizmeti, Python/Perl/Ruby bağlayıcıları, kılavuz,
-# testler, modülmd ve appstream/manifest eklentileri kapalı.
+# sdbus-c++: dnf5 otomatik güncelleme, needs_restarting ve systemd entegrasyonu için.
+build_stage sdbus-cpp sdbus-cpp-2.4.0.tar.gz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    cmake .. -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_BUILD_TYPE=Release -DSDBUSCPP_BUILD_DOCS=OFF -DSDBUSCPP_BUILD_TESTS=OFF \
+        -DSDBUSCPP_BUILD_EXAMPLES=OFF -DSDBUSCPP_BUILD_CODEGEN=OFF
+    make -j"$(nproc)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# dnf5: komut satırı, eklentiler (automatic, needs_restarting dahil) ve systemd entegrasyonu
+# (offline işlemler, kapanma engelleme). D-Bus arka plan hizmeti, Python/Perl/Ruby bağlayıcıları,
+# kılavuz, testler, modülmd ve appstream/manifest eklentileri kapalı.
 build_stage dnf5 dnf5-5.4.9.0.tar.gz bash -ec '
-    # sdbus-c++ isteyen eklentiler (automatic, needs_restarting ...) derlenmez; sdbus-c++ sonraki iş.
-    for dir in $(grep -l "include(sdbus_cpp)" dnf5-plugins/*/CMakeLists.txt); do
-        name=$(basename "$(dirname "$dir")")
-        echo "sdbus-c++ gerektiren eklenti atlandi: $name"
-        sed -i "/add_subdirectory(\"$name\")/d" dnf5-plugins/CMakeLists.txt
-    done
-    ! grep -q "automatic_plugin" dnf5-plugins/CMakeLists.txt
     mkdir nox-build
     cd nox-build
     cmake .. -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
@@ -212,14 +217,144 @@ build_stage dnf5 dnf5-5.4.9.0.tar.gz bash -ec '
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
         -DWITH_DNF5DAEMON_CLIENT=OFF -DWITH_DNF5DAEMON_SERVER=OFF \
         -DWITH_PLUGIN_APPSTREAM=OFF -DWITH_PLUGIN_MANIFEST=OFF -DWITH_PLUGIN_RHSM_CONTAINER=OFF \
-        -DWITH_PLUGIN_SYSTEMD_INHIBIT=OFF -DWITH_PYTHON_PLUGINS_LOADER=OFF \
-        -DWITH_MODULEMD=OFF -DWITH_SYSTEMD=OFF -DWITH_HTML=OFF -DWITH_MAN=OFF \
+        -DWITH_PLUGIN_SYSTEMD_INHIBIT=ON -DWITH_PYTHON_PLUGINS_LOADER=OFF \
+        -DWITH_MODULEMD=OFF -DWITH_SYSTEMD=ON -DWITH_HTML=OFF -DWITH_MAN=OFF \
         -DWITH_TRANSLATIONS=OFF -DWITH_TESTS=OFF -DWITH_PYTHON3=OFF -DWITH_PERL5=OFF \
         -DWITH_RUBY=OFF -DWITH_DNF5_OBSOLETES_DNF=OFF
     make -j"$(nproc)"
     make DESTDIR="$NOXOS_STAGE" install
 '
 
+# =====================================================================================
+# Faz 6, grup 2: Flatpak (bubblewrap, ostree, appstream ve bağımlılıkları)
+# =====================================================================================
+
+build_stage libseccomp libseccomp-2.6.0.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# bubblewrap setuid değil: çekirdekte USER_NS açık, kullanıcı ad alanlarıyla çalışır.
+build_stage bubblewrap bubblewrap-0.13.1.tar.xz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dman=disabled -Dselinux=disabled \
+        -Dtests=false -Dbash_completion=disabled -Dzsh_completion=disabled
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage xdg-dbus-proxy xdg-dbus-proxy-0.1.9.tar.xz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dman=disabled -Dtests=false \
+        -Dinstalled_tests=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage json-glib json-glib-1.10.6.tar.xz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dintrospection=disabled \
+        -Ddocumentation=disabled -Dgtk_doc=disabled -Dman=false -Dtests=false -Dinstalled_tests=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+# shared-mime-info: dosya türü veritabanı (gdk-pixbuf, Flatpak ve masaüstü kullanır).
+build_stage shared-mime-info shared-mime-info-2.4.tar.gz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dupdate-mimedb=true \
+        -Dbuild-tools=true -Dbuild-translations=false -Dbuild-tests=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+# gdk-pixbuf 2.42: yalnızca gömülü PNG yükleyicisi (2.44+ yükleyicileri Rust ile yazılmış glycin ister).
+build_stage gdk-pixbuf gdk-pixbuf-2.42.12.tar.xz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dpng=enabled -Djpeg=disabled \
+        -Dtiff=disabled -Dgif=disabled -Dothers=disabled -Dbuiltin_loaders=png \
+        -Dgtk_doc=false -Ddocs=false -Dman=false -Dintrospection=disabled -Dtests=false \
+        -Dinstalled_tests=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage libxmlb libxmlb-0.3.22.tar.xz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dgtkdoc=false -Dintrospection=false \
+        -Dtests=false -Dstemmer=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage libyaml yaml-0.2.5.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage appstream appstream-1.0.6.tar.xz bash -ec '
+    patch -Np1 -i /sources/blfs/patches/appstream-1.0.6-noxos.patch
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dstemming=false -Dsystemd=true \
+        -Dvapi=false -Dqt=false -Dcompose=false -Dapt-support=false -Dgir=false \
+        -Dsvg-support=false -Dzstd-support=true -Ddocs=false -Dapidocs=false -Dinstall-docs=false
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage fuse3 fuse-3.17.4.tar.gz bash -ec '
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --buildtype=release -Dexamples=false -Dtests=false \
+        -Dutils=true -Dudevrulesdir=/usr/lib/udev/rules.d -Dinitscriptdir=
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+build_stage ostree libostree-2026.7.tar.xz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static \
+        --with-curl --without-soup --without-soup3 --with-gpgme --with-crypto=openssl \
+        --with-openssl --without-composefs --with-libarchive --with-libsystemd \
+        --without-dracut --without-mkinitcpio --disable-gtk-doc --disable-man \
+        --disable-introspection --disable-installed-tests \
+        --with-systemdsystemunitdir=/usr/lib/systemd/system
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# pyparsing: flatpak derlemesinde variant-schema-compiler aracı için gerekir (saf Python, flit_core).
+build_stage python-pyparsing pyparsing-3.2.3.tar.gz bash -ec '
+    pip3 install --no-build-isolation --no-deps --no-index --root="$NOXOS_STAGE" --prefix=/usr .
+'
+
+# flatpak: sistem bubblewrap ve xdg-dbus-proxy kullanılır; Wayland güvenlik bağlamı Faz 7'de
+# Wayland gelince açılır. Sistem yardımcısı için flatpak kullanıcısı (sysusers yok) burada açılır.
+build_stage flatpak flatpak-1.18.6.tar.xz bash -ec '
+    getent group flatpak >/dev/null || groupadd -r flatpak
+    getent passwd flatpak >/dev/null || useradd -r -g flatpak -d /var/empty -s /usr/bin/false \
+        -c "Flatpak system helper" flatpak
+    mkdir nox-build
+    cd nox-build
+    meson setup .. --prefix=/usr --sysconfdir=/etc --localstatedir=/var --buildtype=release \
+        -Dsystem_bubblewrap=bwrap -Dsystem_dbus_proxy=xdg-dbus-proxy -Dsystem_helper=enabled \
+        -Dsystemd=enabled -Dseccomp=enabled -Dlibzstd=enabled -Ddconf=disabled \
+        -Dmalcontent=disabled -Dxauth=disabled -Dwayland_security_context=disabled \
+        -Dgir=disabled -Dgtkdoc=disabled -Ddocbook_docs=disabled -Dman=disabled \
+        -Dtests=false -Dinstalled_tests=false -Dselinux_module=disabled \
+        -Dsystemdsystemunitdir=/usr/lib/systemd/system
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
 touch "$state/verified"
-printf 'Faz 6 DNF5 zinciri kuruldu.
+printf 'Faz 6 paketleri kuruldu.
 '
