@@ -41,6 +41,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "usr/lib/os-release").is_file())
             self.assertEqual(os.readlink(root / "etc/os-release"), "../usr/lib/os-release")
             self.assertTrue((root / "etc/dnf/dnf.conf").is_file())
+            self.assertTrue((root / "etc/pki/rpm-gpg/RPM-GPG-KEY-noxos").is_file())
             self.assertTrue((root / "etc/rpm/macros.noxos").is_file())
             self.assertTrue((root / "etc/locale.conf").is_file())
             self.assertTrue((root / "etc/vconsole.conf").is_file())
