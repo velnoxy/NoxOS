@@ -2,3 +2,4 @@
 *.config text eol=lf
 configs/etc/pki/rpm-gpg/* text eol=lf
 packaging/rpm/specs/*.spec text eol=lf
+packaging/patches/*.patch text eol=lf

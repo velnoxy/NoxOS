@@ -255,9 +255,38 @@ SPEC
             "$w/nox-test-$n.spec" >"$w/rpmbuild-$n.log" 2>&1 \
             || { echo "RPMBUILD_FAILED_$n"; tail -10 "$w/rpmbuild-$n.log"; return 1; }
     done
-    rpmsign --addsign --define "_gpg_name NoxOS Test" --define "_gpg_path $w/gnupg" \
-        "$w/rpmb/RPMS/noarch/nox-test-signed-1-1.noarch.rpm" >"$w/rpmsign.log" 2>&1 \
-        || { echo "RPMSIGN_FAILED"; tail -10 "$w/rpmsign.log"; return 1; }
+    # İşlem testleri (chk_dnftx) ve nox kabulü (chk_nox) için ek paketler.
+    mkspec() {
+        cat > "$w/$1-$2.spec" <<SPEC
+Name: $1
+Version: $2
+Release: 1
+Summary: NoxOS transaction test package
+License: MIT
+BuildArch: noarch
+$3
+%description
+Transaction test package.
+%install
+mkdir -p %{buildroot}/usr/share/nox-tx %{buildroot}/etc
+$4
+%files
+$5
+SPEC
+        rpmbuild -bb --define "_topdir $w/rpmb" --define '__os_install_post %{nil}' \
+            "$w/$1-$2.spec" >>"$w/rpmbuild-tx.log" 2>&1 || { echo "RPMBUILD_FAILED_$1"; tail -10 "$w/rpmbuild-tx.log"; return 1; }
+    }
+    mkspec nox-tx-lib 1 "" "echo lib > %{buildroot}/usr/share/nox-tx/lib.txt" "/usr/share/nox-tx/lib.txt" || return 1
+    mkspec nox-tx-app 1 "Requires: nox-tx-lib" "echo app > %{buildroot}/usr/share/nox-tx/app.txt" "/usr/share/nox-tx/app.txt" || return 1
+    mkspec nox-tx-conf 1 "" "echo v1 > %{buildroot}/etc/nox-tx.conf" "%config(noreplace) /etc/nox-tx.conf" || return 1
+    mkspec nox-tx-conf 2 "" "echo v2 > %{buildroot}/etc/nox-tx.conf" "%config(noreplace) /etc/nox-tx.conf" || return 1
+    mkspec nox-tx-conflict 1 "" "echo other > %{buildroot}/usr/share/nox-tx/lib.txt" "/usr/share/nox-tx/lib.txt" || return 1
+    for rpmfile in "$w"/rpmb/RPMS/noarch/*.rpm; do
+        case "$rpmfile" in *nox-test-unsigned-*) continue ;; esac
+        rpmsign --addsign --define "_gpg_name NoxOS Test" --define "_gpg_path $w/gnupg" \
+            "$rpmfile" >>"$w/rpmsign.log" 2>&1 \
+            || { echo "RPMSIGN_FAILED"; tail -10 "$w/rpmsign.log"; return 1; }
+    done
     cp "$w"/rpmb/RPMS/noarch/*.rpm "$w/repo/"
     createrepo_c "$w/repo" >"$w/createrepo.log" 2>&1 || { echo "CREATEREPO_FAILED"; tail -5 "$w/createrepo.log"; return 1; }
     gpg --batch --yes --detach-sign --armor "$w/repo/repodata/repomd.xml" \
@@ -287,6 +316,92 @@ REPO
         echo "TAMPERED_REPOMD_WAS_ACCEPTED"; tail -10 "$w/dnf-tamper.log"; return 1
     fi
     dnf remove nox-test-signed >"$w/dnf-remove.log" 2>&1 || true
+}
+
+# Flatpak: bwrap gerçek bir korumalı alan açar; ağ varsa Flathub eklenir ve uygulama listesi alınır.
+chk_flatpak() {
+    flatpak --version >/dev/null 2>&1 || { echo "MISSING_FLATPAK"; return 1; }
+    ostree --version >/dev/null 2>&1 || { echo "MISSING_OSTREE"; return 1; }
+    out=$(bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid /bin/sh -c 'echo bwrap-ok' 2>&1) \
+        || { echo "BAD_BWRAP: $out"; return 1; }
+    [ "$out" = "bwrap-ok" ] || { echo "BAD_BWRAP_OUTPUT: $out"; return 1; }
+    xdg-dbus-proxy --help >/dev/null 2>&1 || { echo "MISSING_XDG_DBUS_PROXY"; return 1; }
+    appstreamcli --version >/dev/null 2>&1 || { echo "MISSING_APPSTREAMCLI"; return 1; }
+    if timeout 30 curl -fsSI https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1; then
+        timeout 180 flatpak remote-add --system --if-not-exists flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo >/tmp/flathub-add.log 2>&1 \
+            || { echo "FLATHUB_ADD_FAILED"; tail -5 /tmp/flathub-add.log; return 1; }
+        timeout 300 flatpak remote-ls --system --app --columns=application flathub >/tmp/flathub-ls.log 2>&1 \
+            || { echo "FLATHUB_LS_FAILED"; tail -5 /tmp/flathub-ls.log; return 1; }
+        grep -q '^org\.' /tmp/flathub-ls.log || { echo "FLATHUB_LS_EMPTY"; return 1; }
+        echo "FLATHUB_APPS=$(wc -l < /tmp/flathub-ls.log)"
+    else
+        echo "FLATHUB_SKIPPED_NO_NETWORK"
+    fi
+}
+
+# RPM bootstrap (F6-06): temel sistem RPM veritabanında kayıtlı ve doğrulanabilir.
+chk_rpmdb() {
+    n=$(rpm -qa 2>/dev/null | wc -l)
+    [ "$n" -ge 150 ] || { echo "RPMDB_TOO_FEW=$n"; return 1; }
+    echo "RPMDB_PACKAGES=$n"
+    rpm -qf /usr/bin/bash 2>&1 | grep -q '^bash-' || { echo "BAD_RPMDB_OWNER: $(rpm -qf /usr/bin/bash 2>&1)"; return 1; }
+    rpm -q --whatprovides 'libc.so.6()(64bit)' 2>&1 | grep -q '^glibc-' || { echo "MISSING_LIBC_PROVIDE"; return 1; }
+    rpm -V --nomtime bash >/tmp/rpmv.log 2>&1 || { echo "RPM_VERIFY_BASH_FAILED"; cat /tmp/rpmv.log; return 1; }
+    dnf5 -q repoquery --installed glibc >/tmp/dnfq.log 2>&1 || { echo "DNF_INSTALLED_QUERY_FAILED"; tail -5 /tmp/dnfq.log; return 1; }
+    grep -q '^glibc-' /tmp/dnfq.log || { echo "DNF_INSTALLED_QUERY_EMPTY"; return 1; }
+}
+
+# F6-05 işlem testleri: bağımlılık, dosya çakışması, config korunması, kaldırma, ana kökün değişmezliği.
+chk_dnftx() {
+    w=/tmp/dnftest
+    [ -f "$w/repo/repodata/repomd.xml" ] || { echo "DNFTX_NO_REPO"; return 1; }
+    export GNUPGHOME=$w/gnupg
+    # chk_dnf repomd.xml'i kasıtlı bozdu: indeksi ve imzayı yenile.
+    rm -rf "$w/repo/repodata"
+    createrepo_c "$w/repo" >/dev/null 2>&1 || { echo "DNFTX_REINDEX_FAILED"; return 1; }
+    gpg --batch --yes --detach-sign --armor "$w/repo/repodata/repomd.xml" || { echo "DNFTX_RESIGN_FAILED"; return 1; }
+    r=$w/txroot
+    dnfr() { dnf5 --setopt=reposdir="$w/repos.d" --setopt=cachedir="$w/cache-tx" --setopt=logdir="$w" \
+        --installroot="$r" --releasever=1 --no-plugins -y "$@"; }
+    dnfr install nox-tx-app >"$w/tx-dep.log" 2>&1 || { echo "DNFTX_INSTALL_FAILED"; tail -10 "$w/tx-dep.log"; return 1; }
+    rpm --root "$r" -q nox-tx-lib >/dev/null 2>&1 || { echo "DNFTX_DEPENDENCY_NOT_PULLED"; return 1; }
+    if dnfr install nox-tx-conflict >"$w/tx-conflict.log" 2>&1; then
+        echo "DNFTX_FILE_CONFLICT_ACCEPTED"; tail -10 "$w/tx-conflict.log"; return 1
+    fi
+    [ "$(cat "$r/usr/share/nox-tx/lib.txt")" = lib ] || { echo "DNFTX_CONFLICT_OVERWROTE_FILE"; return 1; }
+    dnfr install nox-tx-conf-1-1 >"$w/tx-conf1.log" 2>&1 || { echo "DNFTX_CONF_INSTALL_FAILED"; tail -10 "$w/tx-conf1.log"; return 1; }
+    echo local > "$r/etc/nox-tx.conf"
+    dnfr upgrade nox-tx-conf >"$w/tx-conf2.log" 2>&1 || { echo "DNFTX_UPGRADE_FAILED"; tail -10 "$w/tx-conf2.log"; return 1; }
+    [ "$(rpm --root "$r" -q --qf '%{VERSION}' nox-tx-conf)" = 2 ] || { echo "DNFTX_NOT_UPGRADED"; return 1; }
+    [ "$(cat "$r/etc/nox-tx.conf")" = local ] || { echo "DNFTX_CONFIG_OVERWRITTEN"; return 1; }
+    [ "$(cat "$r/etc/nox-tx.conf.rpmnew" 2>/dev/null)" = v2 ] || { echo "DNFTX_NO_RPMNEW"; return 1; }
+    dnfr remove nox-tx-app >"$w/tx-remove.log" 2>&1 || { echo "DNFTX_REMOVE_FAILED"; tail -10 "$w/tx-remove.log"; return 1; }
+    rpm --root "$r" -q nox-tx-app >/dev/null 2>&1 && { echo "DNFTX_NOT_REMOVED"; return 1; }
+    rpm --root "$r" -q nox-tx-lib >/dev/null 2>&1 && { echo "DNFTX_UNUSED_DEPENDENCY_LEFT"; return 1; }
+    rpm -q nox-tx-app nox-tx-lib nox-tx-conf >/dev/null 2>&1 && { echo "DNFTX_HOST_RPMDB_TOUCHED"; return 1; }
+    [ ! -e /usr/share/nox-tx ] && [ ! -e /etc/nox-tx.conf ] || { echo "DNFTX_HOST_FILES_TOUCHED"; return 1; }
+}
+
+# F6-04 nox kabulü: nox --root gerçek dnf5 ile kurar, sorgular, günceller ve kaldırır.
+chk_nox() {
+    w=/tmp/dnftest
+    command -v nox >/dev/null || { echo "MISSING_NOX"; return 1; }
+    r=$w/noxroot
+    mkdir -p "$r/etc/yum.repos.d" "$r/etc/dnf"
+    cp "$w/repos.d/test.repo" "$r/etc/yum.repos.d/"
+    printf '[main]\nassumeyes=True\ngpgcheck=1\n' > "$r/etc/dnf/dnf.conf"
+    nox --root "$r" install nox-tx-app >"$w/nox-install.log" 2>&1 || { echo "NOX_INSTALL_FAILED"; tail -10 "$w/nox-install.log"; return 1; }
+    rpm --root "$r" -q nox-tx-app nox-tx-lib >/dev/null 2>&1 || { echo "NOX_INSTALL_NOT_IN_RPMDB"; return 1; }
+    nox --root "$r" list >"$w/nox-list.log" 2>&1 || { echo "NOX_LIST_FAILED"; tail -5 "$w/nox-list.log"; return 1; }
+    grep -q nox-tx-app "$w/nox-list.log" || { echo "NOX_LIST_MISSING_PACKAGE"; return 1; }
+    nox --root "$r" info nox-tx-lib >"$w/nox-info.log" 2>&1 || { echo "NOX_INFO_FAILED"; tail -5 "$w/nox-info.log"; return 1; }
+    nox --root "$r" search nox-tx >"$w/nox-search.log" 2>&1 || { echo "NOX_SEARCH_FAILED"; tail -5 "$w/nox-search.log"; return 1; }
+    grep -q nox-tx-conf "$w/nox-search.log" || { echo "NOX_SEARCH_EMPTY"; return 1; }
+    nox --root "$r" update >"$w/nox-update.log" 2>&1 || { echo "NOX_UPDATE_FAILED"; tail -10 "$w/nox-update.log"; return 1; }
+    nox --root "$r" remove nox-tx-app >"$w/nox-remove.log" 2>&1 || { echo "NOX_REMOVE_FAILED"; tail -10 "$w/nox-remove.log"; return 1; }
+    rpm --root "$r" -q nox-tx-app >/dev/null 2>&1 && { echo "NOX_REMOVE_LEFT_PACKAGE"; return 1; }
+    return 0
 }
 
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
@@ -320,6 +435,10 @@ run_check power chk_power
 run_check firewall chk_firewall
 run_check system chk_system
 run_check dnf chk_dnf
+run_check flatpak chk_flatpak
+run_check rpmdb chk_rpmdb
+run_check dnftx chk_dnftx
+run_check nox chk_nox
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"

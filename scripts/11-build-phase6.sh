@@ -37,7 +37,21 @@ order = [
     "fmt",
     "toml11",
     "createrepo_c",
+    "sdbus-cpp",
     "dnf5",
+    "libseccomp",
+    "bubblewrap",
+    "xdg-dbus-proxy",
+    "json-glib",
+    "shared-mime-info",
+    "gdk-pixbuf",
+    "libxmlb",
+    "libyaml",
+    "appstream",
+    "fuse3",
+    "ostree",
+    "python-pyparsing",
+    "flatpak",
 ]
 for pkg in order:
     info = manifest[pkg]
@@ -50,5 +64,8 @@ for pkg in order:
 print(f"Faz 6 paket kaynakları doğrulandı ({len(order)} arşiv).")
 PY
 
+# NoxOS yamaları (packaging/patches) chroot içinde /sources/blfs/patches altından uygulanır.
+install -d -m 0755 "$root/sources/blfs/patches"
+install -m 0644 "$scripts"/../packaging/patches/*.patch "$root/sources/blfs/patches/"
 install -m 0755 "$scripts/build-phase6-chroot.sh" "$root/sources/.build-phase6.sh"
 exec bash "$scripts/04-enter-chroot.sh" "$root" /bin/bash /sources/.build-phase6.sh
