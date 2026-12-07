@@ -23,11 +23,9 @@ Bu dosya NoxOS'un hedef mimarisini, her işin gerçek durumunu ve kanıtını te
 
 Her iş **tek bir kimlik** taşır (`F5-04` gibi: faz + sıra). Eski kimlikler (`P0-04`, `K-01`, `H-02` ...) parantez içinde korunur, böylece geçmiş notlar ve PR'lar izlenebilir kalır (K-16).
 
-| İşaret | Anlamı |
-|---|---|
-| `[x]` | **Tamam.** Uygulandı ve kabul testi geçti; kanıt satırda yazılı. |
-| `[~]` | **Kısmi.** Derlendi, kuruldu ya da kısmen test edildi; **kalan iş aynı satırda yazılı.** Kutu, kalan iş bitmeden `[x]` olmaz. |
-| `[ ]` | **Açık.** Başlanmadı ya da yalnızca yapılandırma taslağı var. |
+- `[x]` **Tamam:** uygulandı ve kabul testi geçti; kanıt satırda yazılı.
+- `[ ]` **Açık:** başlanmadı ya da yalnızca yapılandırma taslağı var.
+- **Kısmi iş:** üst madde `[ ]` kalır; altında biten kısım ayrı bir `[x]`, kalan kısım ayrı bir `[ ]` alt madde olarak yazılır. Üst madde, alt maddelerin hepsi `[x]` olunca işaretlenir.
 
 **Kanıt türleri:** `Y` = yerel WSL2 + QEMU (TCG, KVM yok), `CI` = GitHub Actions, `HW` = fiziksel donanım. Bugüne kadarki kanıtların tamamı `Y`; **hiçbir faz CI'da uçtan uca koşmadı ve fiziksel donanımda denenmedi.**
 
@@ -41,16 +39,16 @@ Her iş **tek bir kimlik** taşır (`F5-04` gibi: faz + sıra). Eski kimlikler (
 
 | Faz | Durum | Kanıt | Engel / sıradaki iş |
 |---|---|---|---|
-| 0 Kapsam ve sözleşme | `[~]` | 90 LFS kaynağı doğrulandı, 170+ paketlik manifest | BLFS imza doğrulaması, lisans/test kaydı (F0-02, F0-04) |
-| 1 Host ortamı | `[x]` | Host kontrolü, 28 yerel test (WSL) | - |
-| 2 Cross-toolchain | `[x]` | Çapraz C/C++ ELF64 doğrulaması | - |
-| 3 Geçici araçlar, chroot | `[x]` | Chroot'ta yerel derleme, PTY | - |
-| 4 Nihai temel sistem | `[~]` | 79/79 paket, `systemd 257.8` açıldı (Y) | GCC tam test paketi, RPMDB sahiplik geçişi (F4-04, F4-05) |
-| 5 Servisler ve donanım | `[~]` | 13 VM kontrolü BIOS+UEFI (Y) | CUPS/SANE, NVIDIA, Secure Boot imzalama, mikrokod initramfs, CI |
-| 6 DNF5/RPM ve Flatpak | `[~]` | `dnf5` ile imzalı paket kurulur, imzasız paket ve bozuk `repomd.xml` reddedilir; BIOS+UEFI (Y) | Flatpak grubu, NoxOS deposu, RPM bootstrap, Rust/Sequoia borcu |
-| 7 Grafik ve masaüstü | `[ ]` | Yalnızca yapılandırma dosyaları | Tüm paket grafiği (Mesa, Qt6, Hyprland, Plasma ...) |
-| 8 Kurucu ve live ISO | `[~]` | Test ISO'su BIOS+UEFI'de `systemd`'ye açıldı (Y) | Calamares, kurucu işlem motoru, SDDM autologin, CI ISO |
-| 9 Doğrulama matrisi | `[ ]` | - | Matrisin tamamı |
+| 0 Kapsam ve sözleşme | Kısmi | 90 LFS kaynağı doğrulandı, 170+ paketlik manifest | BLFS imza doğrulaması, lisans/test kaydı (F0-02, F0-04) |
+| 1 Host ortamı | Tamam | Host kontrolü, 28 yerel test (WSL) | - |
+| 2 Cross-toolchain | Tamam | Çapraz C/C++ ELF64 doğrulaması | - |
+| 3 Geçici araçlar, chroot | Tamam | Chroot'ta yerel derleme, PTY | - |
+| 4 Nihai temel sistem | Kısmi | 79/79 paket, `systemd 257.8` açıldı (Y) | GCC tam test paketi, RPMDB sahiplik geçişi (F4-04, F4-05) |
+| 5 Servisler ve donanım | Kısmi | 13 VM kontrolü BIOS+UEFI (Y) | CUPS/SANE, NVIDIA, Secure Boot imzalama, mikrokod initramfs, CI |
+| 6 DNF5/RPM ve Flatpak | Kısmi | `dnf5` ile imzalı paket kurulur, imzasız paket ve bozuk `repomd.xml` reddedilir; BIOS+UEFI (Y) | Flatpak grubu, NoxOS deposu, RPM bootstrap, Rust/Sequoia borcu |
+| 7 Grafik ve masaüstü | Açık | Yalnızca yapılandırma dosyaları | Tüm paket grafiği (Mesa, Qt6, Hyprland, Plasma ...) |
+| 8 Kurucu ve live ISO | Kısmi | Test ISO'su BIOS+UEFI'de `systemd`'ye açıldı (Y) | Calamares, kurucu işlem motoru, SDDM autologin, CI ISO |
+| 9 Doğrulama matrisi | Açık | - | Matrisin tamamı |
 
 Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddelerine taşındı; eşleme için bkz. 7. bölüm.
 
@@ -70,9 +68,13 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 ### Faz 0: Sabitlenmiş Kapsam ve Derleme Sözleşmesi
 
 * [x] **F0-01 Kaynak sürümleri sabit.** LFS 12.4-systemd (90 kaynak ve yama, MD5/SHA-256) ve Linux 6.16.1 `scripts/verify-sources.py` ile doğrulanır. Kanıt: Y.
-* [~] **F0-02 BLFS manifesti ve güven doğrulaması (P1-01).** `sources/noxos-blfs-manifest.json` 170+ paket için kaynak, bağımlılık ve SHA-256 tutar; `verify-sources.py` bağımlılık grafiğini denetler. **Kalan:** özetlerin çoğu ilk indirmeden sabitli, imzalar doğrulanmadı; masaüstü ve donanım profilleri `sources/noxos-desktop-manifest.json` içinde, Faz 7 paketlerinin hash'leri yok. Eksik veya yanlış hash'li kaynak derlemeyi durdurmalı (şu an durduruyor, ama imza yok).
+* [ ] **F0-02 BLFS manifesti ve güven doğrulaması (P1-01).**
+  * [x] `sources/noxos-blfs-manifest.json` 170+ paket için kaynak, bağımlılık ve SHA-256 tutar; `verify-sources.py` bağımlılık grafiğini denetler.
+  * [ ] Özetlerin çoğu ilk indirmeden sabitli, imzalar doğrulanmadı; masaüstü ve donanım profilleri `sources/noxos-desktop-manifest.json` içinde, Faz 7 paketlerinin hash'leri yok. Eksik veya yanlış hash'li kaynak derlemeyi durdurmalı (şu an durduruyor, ama imza yok).
 * [x] **F0-03 Derleme ortamı.** `NoxOS-LFS` adlı Ubuntu 24.04.5 WSL2 örneği, `/mnt/noxos` Linux dosya sisteminde; CI aynı sürüm ailesini kullanır.
-* [~] **F0-04 Tarif başına kayıt.** Kaynak, bağımlılık, prefix ve test günlüğü var. **Kalan:** lisans kaydı ve paket başına test kaydı.
+* [ ] **F0-04 Tarif başına kayıt.**
+  * [x] Kaynak, bağımlılık, prefix ve test günlüğü var.
+  * [ ] Lisans kaydı ve paket başına test kaydı.
 * [x] **F0-05 İlk teslimatlar ve kabul ölçütleri ayrıldı.** Temel rootfs kendi çekirdeğiyle VM konsoluna açılır; minimal ISO SeaBIOS ve OVMF'de canlı konsola ulaşır; paket yönetimi izole hedefte imzalı RPM depo işlemlerini geçer; masaüstü profilleri yeni kullanıcıyla çevrimdışı oturum açar; kurulu sistem ISO çıkarıldıktan sonra sanal diskten açılır.
 * [x] **F0-06 Önyükleme hedefi.** UEFI (`x86_64-efi`) ve BIOS (`i386-pc`) hibrit live ISO; hedef disk kurulumu ikisini de hedefler. Secure Boot açık hedeflendi (uygulama F5-22, F8, Faz 9).
 
@@ -81,8 +83,8 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 
 ### Faz 1: Host Geliştirme Ortamı ve İzolasyon
 
-* **Host doğrulama (P0-01) `[x]`:** LFS 12.4-systemd doğrulaması `sudo bash scripts/check-host-isolated.sh` ile geçti (özel mount namespace, derleme kullanıcısı, çekirdek/PTY/awk/yacc/C++ denetimi); `python3 -B -m unittest discover -s scripts -p 'test_*.py'` WSL'de 28 test geçer (Windows'ta kodlama yüzünden iki test düşer, H-06). Kanıt: Y. Derleme ortamının ve kaynak manifestinin seçimi Faz 0 kapsamındadır.
-* **Derleme kökü:** `01-prepare-env.sh init` LFS'nin birleşik `/usr` düzenini ve kullanıcı sahipliğini hazırlar. `shell` temiz ortamı ayrıcalıksız kullanıcı olarak başlatır. CI, Ubuntu 24.04 üzerinde test edilmiş host sürümlerini zorunlu tutar.
+* [x] **Host doğrulama (P0-01):** LFS 12.4-systemd doğrulaması `sudo bash scripts/check-host-isolated.sh` ile geçti (özel mount namespace, derleme kullanıcısı, çekirdek/PTY/awk/yacc/C++ denetimi); `python3 -B -m unittest discover -s scripts -p 'test_*.py'` WSL'de 28 test geçer (Windows'ta kodlama yüzünden iki test düşer, H-06). Kanıt: Y. Derleme ortamının ve kaynak manifestinin seçimi Faz 0 kapsamındadır.
+* [x] **Derleme kökü:** `01-prepare-env.sh init` LFS'nin birleşik `/usr` düzenini ve kullanıcı sahipliğini hazırlar. `shell` temiz ortamı ayrıcalıksız kullanıcı olarak başlatır. CI, Ubuntu 24.04 üzerinde test edilmiş host sürümlerini zorunlu tutar.
 * [x] **İzole Derleme Ortamı:**
   * [x] Ubuntu 24.04.5 WSL2 Linux dosya sistemi.
   * [x] Ayrıcalıksız `noxos` kullanıcısı ve kullanıcı profil dosyalarını yüklemeyen temiz derleme kabuğu.
@@ -124,8 +126,12 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 * [x] **F4-01 Kalıcı toolchain.** `Binutils`, `GMP`, `MPFR`, `MPC`, `GCC (C/C++)`, `Glibc` (upstream testleri geçti). Kanıt: Y.
 * [x] **F4-02 Tam temel paket grafiği (P1-09).** Bölüm 8'in 79 paketi `systemd 257.8`, Python, Meson ve Ninja dahil kuruldu (`.final-system/verified`). Kanıt: Y.
 * [x] **F4-03 Temel sistem araçları.** `Coreutils`, `Diffutils`, `Findutils`, `Gawk`, `Grep`, `Gzip`, `IPRoute2`, `Kmod`, `Make`, `Patch`, `Tar`, `Util-linux`, `E2fsprogs`, `Procps-ng`, `Vim`, `OpenSSL`, `Shadow` (Faz 5'te PAM'lı yeniden derlendi).
-* [~] **F4-04 GCC tam test paketi.** `gcc` `--testsuite 0` ile derlendi, bağlayıcı/CRT testi geçti. **Kalan:** tam test paketi Faz 9'da.
-* [~] **F4-05 Paketlenebilir kurulum / RPM sahiplik geçişi.** 79 aşamanın `.files` kayıtlarından `packaging/rpm/generate_base_specs.py` ile 79 RPM spec ve 50.441 tekil dosya manifesti üretildi. **Kalan:** dosyaların gerçek RPMDB'ye kaydı (Faz 6, F6-06).
+* [ ] **F4-04 GCC tam test paketi.**
+  * [x] `gcc` `--testsuite 0` ile derlendi, bağlayıcı/CRT testi geçti.
+  * [ ] Tam test paketi Faz 9'da.
+* [ ] **F4-05 Paketlenebilir kurulum / RPM sahiplik geçişi.**
+  * [x] 79 aşamanın `.files` kayıtlarından `packaging/rpm/generate_base_specs.py` ile 79 RPM spec ve 50.441 tekil dosya manifesti üretildi.
+  * [ ] Dosyaların gerçek RPMDB'ye kaydı (Faz 6, F6-06).
 
 **Geçiş koşulu:** Nihai toolchain ve temel kullanıcı alanı geçici `$NOXOS/tools` dizinine ihtiyaç duymadan çalışır; hedef dosya manifesti ve tarif günlükleri incelenebilir (sağlandı).
 
@@ -141,14 +147,22 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 * [x] **F5-05 Linux-PAM 1.7.1, PAM'lı `shadow` ve `systemd`, `sudo`.** `/etc/pam.d` `pam-config` aşamasında yazılır (shadow'un örnek dosyaları ezmesin diye aşamadan kaldırıldı); `su` PAM yığını ve `pam_systemd` doğrulandı. Kanıt: Y, `pam`.
 * [x] **F5-06 polkit 126** (`duktape` ile) ve `polkitd` eylem listesi. Polkit agent (Hyprland/KDE) Faz 7'de. Kanıt: Y, `polkit`.
 * [x] **F5-07 Sistem kimliği:** hostname, hosts, `resolv.conf` bağı, nsswitch, `locale.conf` (`tr_TR.UTF-8`), `vconsole.conf`. Kanıt: Y, `base`.
-* [~] **F5-08 Erken boot ve donanım doğrulaması.** Initramfs içeriği, erken mikrokod sırası, GPU'ya özel ayarlar, kernel/modül/initramfs güncellemesi birlikte test edilmedi.
+* [ ] **F5-08 Erken boot ve donanım doğrulaması.** Initramfs içeriği, erken mikrokod sırası, GPU'ya özel ayarlar ve kernel/modül/initramfs güncellemesi birlikte test edilmedi.
 
 **Ağ**
 * [x] **F5-09 iwd 3.12 + ell 0.83** (kablosuz yığın ve Wi-Fi sürücü modülleri çekirdekte). Sanal `mac80211_hwsim` aygıtı görülüyor. Kanıt: Y, `iwd`.
-* [~] **F5-10 NetworkManager 1.50.0** (iwd arka ucu, `polkit=true`, `crypto=null`, `libndp`, `curl`, `libxml2`/`libxslt`). VM'de Wi-Fi aygıtını listeler. **Kalan:** GnuTLS ile 802.1X, `NetworkManager-wireguard`/`openvpn`, `systemd-networkd` ile arayüz yönetimi ayrımı. Kanıt: Y, `networkmanager`.
-* [~] **F5-11 firewalld 2.3.1** (nftables arka ucu; `firewall-cmd --state` = `running`). Çekirdeğe `NFT_MASQ/REJECT/FIB/LOG/LIMIT` ve IPv4/IPv6 tabloları eklendi. **Kalan:** `zapret2` tablosuyla birlikte çalışma, bölge ve ön ayarlar (Faz 9). Kanıt: Y, `firewall`.
-* [~] **F5-12 Zapret2** (`nfqws2` + `nftables` + `libnetfilter_queue` + `luajit`; `zapret2.service`, `nox zapret2`). Servis ve `nft` tablosu çalışıyor, 16 profilin tamamı `nfqws2` ile doğrulandı. **Kalan:** 16 presetin servis altında testi (Faz 9). Kanıt: Y, `base`.
-* [~] **F5-13 Bluetooth (`bluez` 5.83).** `bluetoothctl` mevcut. **Kalan:** `bluetoothd` hizmeti ve adaptörle test.
+* [ ] **F5-10 NetworkManager 1.50.0**
+  * [x] Kuruldu (iwd arka ucu, `polkit=true`, `crypto=null`, `libndp`, `curl`, `libxml2`/`libxslt`). VM'de Wi-Fi aygıtını listeler. Kanıt: Y, `networkmanager`.
+  * [ ] GnuTLS ile 802.1X, `NetworkManager-wireguard`/`openvpn`, `systemd-networkd` ile arayüz yönetimi ayrımı.
+* [ ] **F5-11 firewalld 2.3.1**
+  * [x] Kuruldu (nftables arka ucu; `firewall-cmd --state` = `running`). Çekirdeğe `NFT_MASQ/REJECT/FIB/LOG/LIMIT` ve IPv4/IPv6 tabloları eklendi. Kanıt: Y, `firewall`.
+  * [ ] `zapret2` tablosuyla birlikte çalışma, bölge ve ön ayarlar (Faz 9).
+* [ ] **F5-12 Zapret2**
+  * [x] Kuruldu (`nfqws2` + `nftables` + `libnetfilter_queue` + `luajit`; `zapret2.service`, `nox zapret2`). Servis ve `nft` tablosu çalışıyor, 16 profilin tamamı `nfqws2` ile doğrulandı. Kanıt: Y, `base`.
+  * [ ] 16 presetin servis altında testi (Faz 9).
+* [ ] **F5-13 Bluetooth (`bluez` 5.83).**
+  * [x] `bluetoothctl` mevcut.
+  * [ ] `bluetoothd` hizmeti ve adaptörle test.
 * [x] **F5-14 curl 8.23.0 (OpenSSL), Git 2.50.1, CA paketi** (Mozilla paketi, `/etc/ssl/certs` özet bağlantılarıyla). Kanıt: Y, `system`/`networkmanager`.
 * [ ] **F5-15 `Wget`.**
 
@@ -158,21 +172,31 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 
 **Disk ve dosya sistemleri**
 * [x] **F5-18 `ntfs-3g`, `exfatprogs`, `dosfstools`.** Araçlar çalışıyor. Gerçek mount/biçimlendirme testi Faz 9 matrisinde. Kanıt: Y, `tools`.
-* [~] **F5-19 udisks2 2.10.1** (`libblockdev` 3.3.1: part, loop, swap, mdraid, fs, crypto, nvme). `udisksctl status` yanıt veriyor. **Kalan:** `Tumbler` (dosya önizleme), gerçek USB aygıtıyla test. Kanıt: Y, `storage`.
-* [~] **F5-20 cryptsetup 2.7.5 (OpenSSL arka ucu) + lvm2 2.03.32** (O-01 desteği). Araçlar çalışıyor. **Kalan:** `luksFormat`/açma işlevsel testi, initramfs kilit açma, Calamares akışı. Kanıt: Y, `storage`.
+* [ ] **F5-19 udisks2 2.10.1**
+  * [x] Kuruldu (`libblockdev` 3.3.1: part, loop, swap, mdraid, fs, crypto, nvme). `udisksctl status` yanıt veriyor. Kanıt: Y, `storage`.
+  * [ ] `Tumbler` (dosya önizleme), gerçek USB aygıtıyla test.
+* [ ] **F5-20 cryptsetup 2.7.5 (OpenSSL arka ucu) + lvm2 2.03.32**
+  * [x] Kuruldu (O-01 desteği). Araçlar çalışıyor. Kanıt: Y, `storage`.
+  * [ ] `luksFormat`/açma işlevsel testi, initramfs kilit açma, Calamares akışı.
 
 **Güç ve donanım**
 * [x] **F5-21 UPower 1.90.9, power-profiles-daemon 0.30, brightnessctl 0.5.1.** Hizmetler başlıyor. VM'de güç sürücüsü yok; gerçek donanımda profiller Faz 9'da. Kanıt: Y, `power`.
 * [ ] **F5-22 `systemd-logind` Lid Switch yapılandırması** (kapak kapanınca askıya alma).
-* [~] **F5-23 Mikrokod.** `intel-ucode` (20250512) ve `amd-ucode` (linux-firmware içinden) `/usr/lib/firmware` altında. **Kalan:** initramfs'e erken cpio olarak gömme (F8-03).
+* [ ] **F5-23 Mikrokod.**
+  * [x] `intel-ucode` (20250512) ve `amd-ucode` (linux-firmware içinden) `/usr/lib/firmware` altında.
+  * [ ] İnitramfs'e erken cpio olarak gömme (F8-03).
 * [x] **F5-24 `linux-firmware` alt kümesi (20261124) + `wireless-regdb`.** Wi-Fi (`intel/iwlwifi`, ath9k/10k/11k/12k, rtw88/89, rtlwifi, mediatek, brcm), Bluetooth, Intel/AMD GPU. Tam paket değil; firmware dosyasının varlığı yükleme kanıtı değildir (F9 donanım matrisi). Kanıt: Y, `system`.
 * [x] **F5-25 Gömülü çekirdek seçenekleri** (`OVERLAY_FS`, `SQUASHFS`, `ISO9660_FS`, `LOOP`, `CGROUPS`, `DEVTMPFS`, nftables/NFQUEUE, `ZRAM`, `DM_CRYPT`, `DRM_SIMPLEDRM`, FUSE/USER_NS/VETH, kablosuz yığın) ve `modules_install`; `06-build-kernel.sh` her seçeneğin `.config`'e girdiğini doğrular. Kanıt: Y.
 * [ ] **F5-26 NVIDIA hibrit desteği (P1-11).** `nvidia-open`/`nvidia-utils`/`egl-wayland`, `nvidia-drm.modeset=1`, Wayland ortam değişkenleri yalnız uygun donanımda; kernel ABI, modül yeniden derleme, initramfs yenileme, suspend/resume servisleri ve VRAM saklama ayrı kabul testleriyle.
 * [ ] **F5-27 `CUPS` ve `SANE`** (yazıcı/tarayıcı).
 
 **Boot ve güvenlik zinciri**
-* [~] **F5-28 `shim` 16.1 + `efibootmgr` 18.** Derlendi, imzasız; `efibootmgr` ve `shimx64.efi` varlığı doğrulandı. **Kalan:** imzalı GRUB/Linux/modül hattı, MOK, OVMF Secure Boot testi (F8, T-05).
-* [~] **F5-29 Plymouth 24.004.60** (`freetype`, `libevdev`, `libxkbcommon`, `libpng`, `libdrm` ile). `plymouth` çalışıyor. **Kalan (P2-01):** `noxos` teması (`configs/plymouth/noxos/`) gerçek eklentiyle initramfs'e gömülsün, `quiet splash` ve metin fallback testi.
+* [ ] **F5-28 `shim` 16.1 + `efibootmgr` 18.**
+  * [x] Derlendi, imzasız; `efibootmgr` ve `shimx64.efi` varlığı doğrulandı.
+  * [ ] İmzalı GRUB/Linux/modül hattı, MOK, OVMF Secure Boot testi (F8, T-05).
+* [ ] **F5-29 Plymouth 24.004.60 (P2-01)**
+  * [x] Kuruldu (`freetype`, `libevdev`, `libxkbcommon`, `libpng`, `libdrm` ile). `plymouth` çalışıyor.
+  * [ ] `noxos` teması (`configs/plymouth/noxos/`) gerçek eklentiyle initramfs'e gömülsün, `quiet splash` ve metin fallback testi.
 
 **Derleme hattı**
 * [ ] **F5-30 Faz 5'in CI'da koşması (H-02, H-03).** `10-build-phase5.sh` temiz kökte hatasız tamamlanır ve VM testi CI'da geçer.
@@ -187,23 +211,31 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 * [x] **F6-01 RPM motoru (`rpm` 4.19.1.1).** libgcrypt, SQLite/NDB, iç OpenPGP ayrıştırıcısı. `rpmbuild` paket üretir, `rpmsign` ed25519 anahtarıyla imzalar (VM testi ed25519 kullanır), `rpm` imzayı doğrular. Kanıt: Y, `dnf` kontrolü. **Borç:** iç ayrıştırıcı "deprecated"; Rust gelince 4.20 + `rpm-sequoia` (T-08).
 * [x] **F6-02 `libsolv` 0.7.41, `librepo` 1.22.1, `createrepo_c` 1.2.6, `dnf5` 5.4.9.0** (`fmt`, `toml11`, `libarchive`, `sqlite`, GnuPG zinciri: `libgpg-error`, `libassuan`, `npth`, `libgcrypt`, `libksba`, `gnupg` 2.4.8 `dirmngr`/`gpgsm`/`scdaemon` kapalı, `gpgme`). VM'de: yerel depo `createrepo_c` ile üretilir ve `repomd.xml` imzalanır; `dnf5 --installroot` imzalı paketi kurar, imzasız paketi reddeder, `repomd.xml` bozulunca depoyu reddeder (`gpgcheck=1`, `repo_gpgcheck=1`). Kanıt: Y, BIOS+UEFI, `dnf` kontrolü. D-Bus hizmeti, Python/Perl/Ruby bağlayıcıları, `automatic`/`needs_restarting` eklentileri ve modülmd kapalı (`sdbus-c++` yok, T-10).
 * [ ] **F6-03 NoxOS uzak depo yapılandırması.** `/etc/dnf/dnf.conf`, `/etc/yum.repos.d/noxos.repo`, imzalı `repomd`, gerçek `RPM-GPG-KEY-noxos` dağıtımı ve anahtar değişimi (`packaging/rpm/repo_manager.py`, `repo_gpgcheck`/`gpgcheck`). Yapılandırmada referans verilen anahtar ve depo erişimi doğrulanmadan güvenli güncelleme tamamlandı sayılmaz. (eski P0-08)
-* [~] **F6-04 `nox` komut arayüzü (P0-07).** `packaging/nox/nox.py` salt okunur komutları yetkisiz, değişiklik komutlarını `pkexec`/`sudo` üzerinden `dnf5` ile yürütür (`--root` → `--installroot`); `test_nox.py` sahte `dnf5` ile geçer. **Kalan:** gerçek RPMDB ve hedef-kök `dnf5` kabulü.
+* [ ] **F6-04 `nox` komut arayüzü (P0-07).**
+  * [x] `packaging/nox/nox.py` salt okunur komutları yetkisiz, değişiklik komutlarını `pkexec`/`sudo` üzerinden `dnf5` ile yürütür (`--root` → `--installroot`); `test_nox.py` sahte `dnf5` ile geçer.
+  * [ ] Gerçek RPMDB ve hedef-kök `dnf5` kabulü.
 * [ ] **F6-05 İşlem bütünlüğü ve testleri (P1-08).** Bağımlılık çözümü, dosya/config korunması, hatalı metadata/imza, bozuk veritabanı, eşzamanlı işlem, dosya çakışması, güncellemede eski dosyalar, yarıda kesilen işlem, `nox install`/`remove`/`update` hedef-kök davranışı ve host önbelleklerinin değişmezliği.
 * [ ] **F6-06 RPM bootstrap ve sahiplik geçişi.** `macros.noxos` ve `generate_base_specs.py` çıktılarıyla temel sistem dosyalarının RPMDB'ye kaydı; build bağımlılıkları ve staging/DESTDIR çıktıları ayrı aşama.
 * [ ] **F6-07 Flatpak grubu.** `bubblewrap`, `ostree`, `libseccomp`, `xdg-dbus-proxy`, `json-glib`, `gdk-pixbuf`, `libxmlb`, `fuse3`, `flatpak`; varsayılan Flathub (`flathub.flatpakrepo`) otomatik bağlanır.
 * [x] **F6-08 Flathub betiği (P1-10).** `flathub.setup.sh` açık `--system`/`--user` kapsamı kullanır, `remote-add` çıkış kodunu korur; gerçek Flatpak 1.14.6 ile iki kapsam, yeniden çalıştırma, bağlantı kesintisi ve bozuk depo tanımı doğrulandı. Kanıt: Y (host Flatpak). **Kalan (Faz 6):** NoxOS'ta kurulan Flatpak'la tekrar, GPU/32-bit runtime (F6-07 sonrası).
 * [ ] **F6-09 Evrensel paket katmanı.** `.deb` → `.rpm` köprüsü (`nox deb2rpm`), `podman` (`crun`, `conmon`, `slirp4netns`, `fuse-overlayfs`, `fuse3`) + `distrobox` ile AUR (`noxos-arch`) ve Debian `--sandbox` (`noxos-debian`), kullanıcı dizininde `.AppImage` yönetimi. `packaging/nox/universal.py` kod olarak var; bağımlılıklar (Go/Rust gerektirenler dahil) derlenmedi.
-* [~] **F6-10 Paket mimarisi kararı (P0-03).** Paket sahipliği RPMDB'de, işlemler DNF5'te; eski `noxpkg/` prototipi kaldırıldı. **Kalan:** karar F6-05/F6-06 testleriyle doğrulanacak.
+* [ ] **F6-10 Paket mimarisi kararı (P0-03).**
+  * [x] Paket sahipliği RPMDB'de, işlemler DNF5'te; eski `noxpkg/` prototipi kaldırıldı.
+  * [ ] Karar F6-05/F6-06 testleriyle doğrulanacak.
 
 **Geçiş koşulu:** Temiz hedefte `nox` (`dnf5`) ile paket kurma, kaldırma, güncelleme ve sorgulama çalışır; yanlış imza/anahtar reddedilir ve hedef dışına yazma yapılmaz.
 
 ### Faz 7: Grafik Altyapı, Caelestia Shell (Hyprland) ve KDE Plasma
 
-* [~] **Gelişmiş Toolchain:** `Python3`, `Meson`, `Ninja` ve `CMake` 4.0.3 kurulu. **Açık:** `LLVM` / `Clang`, `Rustc` + `Cargo` (Matugen, Quickshell bağımlılıkları, `rpm-sequoia` ve `zram-generator` için de gerekir).
+* [ ] **Gelişmiş Toolchain:**
+  * [x] `Python3`, `Meson`, `Ninja` ve `CMake` 4.0.3 kurulu.
+  * [ ] `LLVM` / `Clang`, `Rustc` + `Cargo` (Matugen, Quickshell bağımlılıkları, `rpm-sequoia` ve `zram-generator` için de gerekir).
 * [ ] **Temel Grafik Katmanı (Wayland):**
-  * [~] `Wayland`, `Wayland-Protocols`, `libinput`, `seatd`, `xwayland`, `pixman`. `libdrm`, `libevdev`, `libxkbcommon` ve `xkeyboard-config` Faz 5'te kuruldu.
+  * [x] `libdrm`, `libevdev`, `libxkbcommon`, `xkeyboard-config` (Faz 5'te kuruldu).
+  * [ ] `Wayland`, `Wayland-Protocols`, `libinput`, `seatd`, `xwayland`, `pixman`.
   * [ ] `Mesa` (OpenGL ve Vulkan - Radv, Anv, Zink, NVK).
-  * [~] `Fontconfig`, `Freetype` (kurulu), **Material Symbols**, **JetBrains Mono Nerd Font**, **Inter**.
+  * [x] `Freetype` (Faz 5'te kuruldu).
+  * [ ] `Fontconfig`, **Material Symbols**, **JetBrains Mono Nerd Font**, **Inter**.
 * [ ] **Qt6 Ekosistemi (Ortak Motor):**
   * [ ] `qt6-base`, `qt6-declarative` (QML), `qt6-wayland`, `qt6-svg`, `qt6-shadertools`.
 * [ ] **Birincil Ortam — Hyprland + Caelestia Shell:**
@@ -238,10 +270,11 @@ Minimal rootfs/ISO doğrulaması masaüstü paketlerinin tamamlanmasını beklem
 
 * [ ] **Canlı Sistem (Live Initramfs) Mimarisi:**
   * [ ] CPU mikrokod entegrasyonu (erken önyükleme katmanı; F8-03). Mikrokod dosyaları Faz 5'te kuruldu.
-  * [~] USB/CD cihazını etiketle (`LABEL=NOXOS_LIVE`) bulma. Test ISO'sunda canlı köke ulaşıldı (Y).
+  * [x] USB/CD cihazını etiketle (`LABEL=NOXOS_LIVE`) bulma (`live-init.sh` `findfs`, GRUB `search --label`). Kanıt: Y, test ISO'su canlı köke ulaştı.
   * [x] `filesystem.squashfs` dosyasının `loop` üzerinden bağlanması. Kanıt: Y, QEMU SeaBIOS+OVMF (`NOXOS_SYSTEMD_LIVE_OK`, P0-05).
   * [x] RAM üzerinde `tmpfs` + `overlayfs` montajı. Kanıt: Y, OverlayFS'e yazıldı.
-  * [~] `switch_root` ile canlı ortama geçiş (Y: `systemd`'ye geçti, iki farklı makine kimliği üretildi). **Açık:** SDDM üzerinden `noxos` kullanıcısının Hyprland canlı oturumuna otomatik girişi.
+  * [x] `switch_root` ile canlı ortama geçiş (Y: `systemd`'ye geçti, iki farklı makine kimliği üretildi).
+  * [ ] SDDM üzerinden `noxos` kullanıcısının Hyprland canlı oturumuna otomatik girişi.
 * [ ] **Live masaüstü ve kurucu açılış akışı:**
   * [ ] Live ISO önce kullanılabilir Hyprland masaüstünü açsın; kurucu masaüstü, kullanıcı D-Bus oturumu ve yetkilendirme aracı hazır olduktan sonra otomatik gösterilsin.
   * [ ] Kurucu canlı oturum başlangıcında bir kez açılsın; kullanıcı kapatırsa zorla yeniden açılmasın ve Hyprland oturumu açık kalsın.
@@ -261,9 +294,12 @@ Minimal rootfs/ISO doğrulaması masaüstü paketlerinin tamamlanmasını beklem
 * [ ] **Önyüklenebilir ISO Üretimi:**
   * [x] `mksquashfs` ile kök sistemin sıkıştırılması (`zstd`). Kanıt: Y.
   * [x] GRUB EFI (`bootx64.efi` + `efiboot.img`) ve BIOS MBR hibrit önyükleme yapılandırması. Kanıt: Y, `iso/build-iso.sh` (P0-05).
-  * [~] `xorriso` ile imajın paketlenmesi (Y: `noxos-systemd-test.iso` 1.5 GB, SHA-256 doğrulamalı). **Açık:** masaüstü içeren `NoxOS-1.0-x86_64.iso`.
+  * [x] `xorriso` ile imajın paketlenmesi (Y: `noxos-systemd-test.iso` 1.5 GB, SHA-256 doğrulamalı).
+  * [ ] Masaüstü içeren `NoxOS-1.0-x86_64.iso`.
 * [ ] **CI/CD Pipeline (`.github/workflows/build-iso.yml`, ağır derleme için `build-system.yml`):**
-  * [~] `build-system.yml` (elle başlatılır) toolchain, LFS temel sistemi, Faz 5 paketleri, kernel, QEMU servis testi, initramfs/squashfs ve ISO paketlemeyi aşamalı işlerle çalıştırır. İlk koşu UID çakışmasıyla (düzeltildi), ikinci koşu `ftp.gnu.org` zaman aşımıyla düştü (`fetch-sources.sh` ile giderildi). **Uçtan uca başarılı koşu yok (H-02).** Faz 6 işi henüz iş akışında yok.
+  * [ ] `build-system.yml` (elle başlatılır): toolchain, LFS temel sistemi, Faz 5 paketleri, kernel, QEMU servis testi, initramfs/squashfs ve ISO paketlemesini aşamalı işlerle çalıştırır.
+    * [x] İş akışı yazıldı; UID çakışması ve `ftp.gnu.org` zaman aşımı (`fetch-sources.sh`) giderildi.
+    * [ ] Uçtan uca başarılı koşu (H-02) ve Faz 6 işlerinin iş akışına eklenmesi.
   * [ ] GitHub Actions üzerinde otomatik doğrulama, derleme ve ISO üretimi.
   * [ ] Her shell dosyası ayrı syntax/lint kontrolünden geçsin; `bash -n scripts/*.sh` tüm dosyaları ayrı ayrı doğrulamaz. Live-init ve kullanıcı configleri de kapsansın.
   * [ ] Paket API/host izolasyonu testleri, kernel/rootfs/initramfs/ISO build çıktıları ve VM boot testleri ayrı işler ve bağımlılıklar olarak tanımlansın.
@@ -303,7 +339,9 @@ Bu bölüm tek bir faza ait olmayan gereksinimleri tutar. Her maddenin kimliği 
 
 ### 5.1 Gereksinimler ve alınması gereken kararlar
 
-* [~] **K-01 Kurucu altyapısı:** NoxOS grafik kurucusu için Calamares seçildi. Qt6 yığını iki hedef masaüstüyle ortak, KPMcore tabanlı bölümleme ve rootfs kopyalama modülleri ISO mimarisine uyuyor. Anaconda'nın Blivet/Kickstart yığını ek entegrasyon gerektiriyor. Özel motorun disk işlemleri, geri dönüş ve çeviri akışları ayrıca yazılmalıydı. Sürüm ve paket grafiği, markalama, DNF5 profil kurulumu, initramfs/GRUB ve disk güvenliği kabulü açık. Python önizlemesi geliştirme tanılaması olarak kalır. [Calamares modülleri](https://github.com/calamares/calamares/blob/calamares/src/modules/README.md) · [Anaconda mimarisi](https://rhinstaller.github.io/anaconda-addon-development-guide/sect-anaconda-addon-architecture.html)
+* [ ] **K-01 Kurucu altyapısı:** NoxOS grafik kurucusu için Calamares seçildi. Qt6 yığını iki hedef masaüstüyle ortak, KPMcore tabanlı bölümleme ve rootfs kopyalama modülleri ISO mimarisine uyuyor. Anaconda'nın Blivet/Kickstart yığını ek entegrasyon gerektiriyor. Özel motorun disk işlemleri, geri dönüş ve çeviri akışları ayrıca yazılmalıydı. Sürüm ve paket grafiği, markalama, DNF5 profil kurulumu, initramfs/GRUB ve disk güvenliği kabulü açık. Python önizlemesi geliştirme tanılaması olarak kalır. [Calamares modülleri](https://github.com/calamares/calamares/blob/calamares/src/modules/README.md) · [Anaconda mimarisi](https://rhinstaller.github.io/anaconda-addon-development-guide/sect-anaconda-addon-architecture.html)
+  * [x] Karar: Calamares seçildi.
+  * [ ] Sürüm ve paket grafiği, markalama, DNF5 profil kurulumu, initramfs/GRUB ve disk güvenliği kabulü.
 * [ ] **K-02 Türkçe kapsamı:** Kurucu, Welcome, canlı oturum, masaüstü ve NoxOS'a özel yardım/hata metinleri için çeviri envanteri oluştur. Seçilen bileşenlerin Türkçe katalogları, `tr_TR.UTF-8`, Türkçe Q/F klavye, tarih/sayı biçimleri, fontlar ve offline dil paketleri tanımlansın. Çeviri eksiklerinde fallback açık olsun; tam Türkçe desteği ancak ekran ve hata akışları test edilince ilan edilsin.
 * [ ] **K-03 Disk seçim ekranı:** Aygıt yolu, model, kapasite, mevcut bölümler ve işletim sistemi bilgileri gösterilsin. Canlı medya, bağlı/kullanımda diskler ve yetersiz alan ön kontrolde ele alınsın; seçilen disk kimliği yazma öncesinde yeniden doğrulansın. Bölüm planı önce/sonra görünümüyle ve silinecek verileri açıkça belirten onayla sunulsun.
 * [ ] **K-04 Bölümleme modları:** Mevcut sistemin yanına kur, seçilen bölümü değiştir, tüm diski kullan ve elle bölümle seçenekleri için desteklenen dosya sistemleri, mount noktaları, EFI/boot/swap kuralları tanımlansın. Uygun olmayan aygıt veya dosya sisteminde seçenek açıklamayla devre dışı olsun; bölüm küçültme ancak desteklenen ve doğrulanmış koşullarda önerilsin.
@@ -321,7 +359,9 @@ Bu bölüm tek bir faza ait olmayan gereksinimleri tutar. Her maddenin kimliği 
 * [ ] **K-13 İmaj temizliği ve benzersiz kimlik:** ISO/kurulu rootfs için sonlandırma adımı tanımla; live oturum günlükleri, geçici/runtime dosyaları ve derleme ortamına ait gizli veriler dağıtılmasın. `machine-id` ve varsa SSH sunucu anahtarlarının her kurulumda benzersiz oluşturulma zamanı belirlensin; aynı imajdan kurulan makineler ortak kimlik veya anahtar taşımamalı. İşlem yalnız belirlenmiş staging/hedef kökünde yapılsın. Kabul testi, aynı imajdan iki ayrı sanal diske kurulumda farklı kimlikler, varsa farklı sunucu anahtarları ve dağıtılmaması gereken verilerin yokluğudur.
 * [ ] **K-14 Kurulum iptali ve güç kesintisi:** İşlem motorunda yazma öncesi ve geri alınamayan bölümleme/biçimlendirme aşamaları ayrıştırılsın. İptal yalnız tanımlı güvenli noktalarda yürütülsün; diske yazıldıktan sonra eski verilerin otomatik geri getirileceği vaat edilmesin. Elektrik kesilmesi veya işlem hatasında kalan durumun tanınması, kontrollü temizleme ve tekrar kurulum/kurtarma yönlendirmesi tanımlansın. Kabul testi, kopyalama/bootloader gibi aşamalarda kesinti ve her iptal sınırının ayrı sanal disklerde denenmesi; yanlış başarı mesajı ve kontrolsüz ek yazma olmamasıdır.
 * [ ] **K-15 Güvenlik bakımı ve destek süresi:** Paket güvenlik açığı/CVE takibi, sorumlu kişi/rol, önem derecesine göre değerlendirme ve acil yama süreci tanımlansın. Düzeltilmiş paket test/imza kapılarından geçsin; etkilenen sürümler ve güncelleme/kurtarma yolu duyurulsun. Sürüm/depo kanallarının destek süresi ve desteğin sona erme politikası açıklansın; ölçülmemiş müdahale süresi taahhüdü verilmesin. Kabul testi, örnek bir güvenlik bildiriminin değerlendirmeden imzalı güncellemeye ve kullanıcı duyurusuna kadar izlenebilmesidir.
-* [~] **K-16 Tek görev ve kanıt kaydı (v5.0'da başlatıldı):** Bu sürümde her iş tek kimlik (`F5-04`) ve eski kimlik eşlemesiyle yazıldı. Bu madde, eşlemenin yeni işler eklenirken korunmasıyla kapanır. Öncelik listesi, K/O gereksinimleri ve fazlarda aynı işi tekrar eden maddeler eşlensin. Her uygulama işi tek kanonik kimlik, durum, bağımlılık, sorumlu ve kabul testi/kanıt kaydı taşısın; fazlar aynı işi yeniden tamamlandı işaretlemek yerine bu kayda referans versin. Birden fazla gereksinimi karşılayan işin referansları korunsun; test başarısızsa bağlı tamamlanma kaydı yeniden açılsın. Kabul testi, tekrarların eşlenmesi ve her tamamlandı maddesinin tek güncel uygulama/test kaydına bağlanmasıdır.
+* [ ] **K-16 Tek görev ve kanıt kaydı:** Her uygulama işi tek kanonik kimlik, durum, bağımlılık, sorumlu ve kabul testi/kanıt kaydı taşısın; fazlar aynı işi yeniden tamamlandı işaretlemek yerine bu kayda referans versin. Test başarısızsa bağlı tamamlanma kaydı yeniden açılsın.
+  * [x] V5.0'da her iş tek kimlik (`F5-04`) ve eski kimlik eşlemesiyle (7. bölüm) yazıldı.
+  * [ ] Eşlemenin yeni işler eklenirken korunması; sorumlu alanı.
 
 ### 5.3 Kapsam kararı onaylanan ek özellikler (İlk sürümde dahil)
 
@@ -339,7 +379,9 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 
 * [x] **H-01 Faz 5 VM testi `nft` SIGILL.** Neden: GMP derleme makinesinin işlemcisine (BMI2/ADX) göre derlenmişti. `05-prepare-final-system.sh` GMP tarifine `--host=none-linux-gnu` ekler. Aynı sınıftan ikinci hata `libffi`'de çıktı (`--with-gcc-arch=native` AVX üretiyordu, NetworkManager SIGILL verdi): tarif `x86-64` ile jenerik derlenir. Üçüncü hata test betiğindeydi (`mkfs.exfat -V` sıfır olmayan kodla çıkıyor). Kanıt: Y, BIOS+UEFI.
 * [ ] **H-02 `build-system.yml` uçtan uca doğrulanmadı.** UID çakışması düzeltildi, kaynak indirme `fetch-sources.sh` ile (kısa zaman aşımı, yeniden deneme, `ftpmirror.gnu.org`/`mirrors.kernel.org` yedekleri, 20 dakika sınırı) sağlamlaştırıldı. Test edilmemiş varsayımlar: `docbook-xml`/`xsltproc`, runner disk alanı, 6 saatlik iş sınırı, artifact boyutu, KVM'siz QEMU süresi. Kabul: tüm işler tek koşuda başarıyla biter.
-* [~] **H-03 Faz 5 hedef kök kopyalama hatası.** `cp: cannot overwrite non-directory '/./bin'` hatası `build-phase5-chroot.sh`'de `/bin`, `/sbin`, `/lib` çıktılarını `/usr` altına birleştirerek giderildi; yerel kökte doğrulandı. **Kalan:** temiz kökten yeniden çalıştırma (F5-30). Ayrıca `build_stage` artık hiç dosya kurmayan aşamayı hata sayıyor.
+* [ ] **H-03 Faz 5 hedef kök kopyalama hatası.**
+  * [x] `cp: cannot overwrite non-directory '/./bin'` hatası `build-phase5-chroot.sh`'de `/bin`, `/sbin`, `/lib` çıktılarını `/usr` altına birleştirerek giderildi; yerel kökte doğrulandı. `build_stage` artık hiç dosya kurmayan aşamayı hata sayıyor.
+  * [ ] Temiz kökten yeniden çalıştırma (F5-30).
 * [x] **H-04 Testler yalnızca Linux'ta geçiyordu.** `test_install_configs.py` içindeki POSIX simge bağı testleri Windows'ta `skipIf` ile atlanır.
 * [x] **H-05 Faz 5 kapsamı planla uyuşmuyordu.** Kapsam derlendi ve VM testinde doğrulandı (bkz. Faz 5). Kalan kapsam F5-15, F5-17, F5-22, F5-26, F5-27 maddelerinde.
 * [ ] **H-06 Windows'ta iki test kodlama yüzünden düşüyor.** `test_caelestia_env.py` ve `test_live_launcher.py` Windows konsolunda Türkçe karakter karşılaştırmasında başarısız; WSL/CI'da 28 test geçer. Kabul: `PYTHONUTF8=1` ya da test içinde kodlama sabitlenir.
@@ -347,9 +389,13 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 
 ### Öneriler
 
-* [~] **T-01 BLFS derleme grafiği.** Sıra: Faz 5 (bitti) → Faz 6 (sürüyor) → Faz 7 grafik yığını (Mesa, Qt6, Hyprland, Quickshell, Caelestia, SDDM, Plasma) → Calamares. Her paket için manifest girdisi, SHA-256, bağımlılık ve test kaydı.
+* [ ] **T-01 BLFS derleme grafiği.** Her paket için manifest girdisi, SHA-256, bağımlılık ve test kaydı.
+  * [x] Faz 5 grafiği (71 aşama) ve Faz 6 DNF5 zinciri (16 aşama).
+  * [ ] Faz 6 Flatpak grubu → Faz 7 grafik yığını (Mesa, Qt6, Hyprland, Quickshell, Caelestia, SDDM, Plasma) → Calamares.
 * [ ] **T-02 Ara kökleri saklama.** `build-system.yml` kökü 3 gün saklanan artifact olarak taşıyor; toolchain ve temel sistem kökleri release varlığı veya cache olarak tutulursa her düzeltmede 4 saatlik Faz 4 yeniden çalışmaz.
-* [~] **T-03 İşlemci taban politikası.** `scan-cpu-instructions.sh` ve `qemu64` VM testi var. **Kalan:** x86-64 taban seviyesinin (ör. x86-64-v2) kararı, bir yeni işlemcide ayrı boot testi, tarayıcının CI'a bağlanması.
+* [ ] **T-03 İşlemci taban politikası.**
+  * [x] `scan-cpu-instructions.sh` ve `qemu64` VM testi var.
+  * [ ] X86-64 taban seviyesinin (ör. x86-64-v2) kararı, bir yeni işlemcide ayrı boot testi, tarayıcının CI'a bağlanması.
 * [ ] **T-04 CI'da KVM.** QEMU testleri varsayılan `accel=tcg`; runner'da `/dev/kvm` açılırsa `NOXOS_QEMU_ACCEL` ile hızlandırılabilir (TCG yedek).
 * [ ] **T-05 Secure Boot anahtarları.** İmzalama anahtarları depoya girmez; CI'da GitHub secrets, OVMF testi test anahtarlarıyla ayrı kaydedilir. Anahtar değişimi O-05 ve F8 ile birlikte planlanır.
 * [ ] **T-06 Helium paketleme kararı.** Manifestte `build: custom`; upstream ikilisini RPM olarak yeniden paketleme, lisans ve sandbox gereksinimleri değerlendirilmeli (upstream çıktı biçimi **doğrulanmadı**).
@@ -413,4 +459,4 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 - **6 Aralık 2026.** Faz 5'in kalan paketleri toplu derlendi ve tek VM testinde doğrulandı (13 kontrol, BIOS ve UEFI). Yolda çıkan sorunlar: `json-c` CMake 4 için `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`, `plymouth` `freetype`/`libevdev`/`libxkbcommon` ister, `efivar` `mandoc` olmadan yalnızca `src` derlenir, `duktape` ve `keyutils` `DESTDIR`'i yok sayıyordu (aşama artık hiç dosya kurmazsa hata verir), `polkit` 126 `js_engine` seçeneğini kaldırmış, `udisks2` yedi `libblockdev` eklentisi ve `libbytesize`/`keyutils`/`libnvme` ister, `power-profiles-daemon` testleri kapatılmalı, `firewalld` etiket arşivinde `configure` yok (sürüm tarball'ı kullanıldı), `linux-firmware` artık `regulatory.db` içermiyor (`wireless-regdb`) ve `iwlwifi` `intel/` altında. `shadow` kendi örnek `/etc/pam.d` dosyalarıyla PAM yapılandırmasını eziyordu (aşamadan kaldırıldı). Test hatası: `plymouth`, `wpctl`, `firewalld` ve `firewall-cmd` için `--version` seçeneği yok; PPD biriminin `After=multi-user.target` sırası doğrulama hizmetiyle kilitleniyordu (`--job-mode=ignore-dependencies`). Seri konsol çıktısı kaybolduğu için doğrulama sonuçları `ttyS1`'e taşındı. Çekirdeğe `firewalld` için nftables seçenekleri eklendi ve yeniden derlendi. Arşiv özetleri ilk indirmeden sabitlendi (imzalar doğrulanmadı); `freetype` ve `lua` resmi özetle eşleşti.
 
 - **6 Aralık 2026.** Faz 6 DNF5 zinciri derlendi: `libarchive` 3.8.1, `sqlite` 3.50.4, GnuPG zinciri (`libgpg-error` 1.55, `libassuan` 3.0.2, `npth` 1.8, `libgcrypt` 1.11.1, `libksba` 1.6.7, `gnupg` 2.4.8 `dirmngr`/`gpgsm`/`scdaemon` kapalı, `gpgme` 1.24.3), `rpm`, `libsolv` 0.7.41, `librepo` 1.22.1, `fmt` 12.2.1, `toml11` 4.4.0, `createrepo_c` 1.2.6, `dnf5` 5.4.9.0. Sorunlar: `rpm` kaynak ağacında `build/` dizini var (`nox-build` kullanıldı), `createrepo_c` koşulsuz Doxygen ister (`doc` alt dizini çıkarıldı), `dnf5` eklentilerinin birkaçı `sdbus-c++` ister (çıkarıldı). `rpm` 4.20.1 OpenPGP için yalnızca Sequoia'yı (Rust) ya da imzaları reddeden bir taslağı destekliyor: `rpmsign` "Unsupported OpenPGP signature" verdi; OpenSSL/libgcrypt arka uçları ve anahtar türü değiştirmek fark etmedi. `rpm` 4.19.1.1'e (`WITH_INTERNAL_OPENPGP`) geçildi; üst üste kurulan iki sürümün dosyaları karıştığı için ("Duplicate Os entries") eski dosyalar silinip temiz yeniden derleme yapıldı, `rpmsign` ardından başarılı. VM testine `dnf` kontrolü eklendi ve BIOS+UEFI'de geçti: imzalı paket kurulur, imzasız paket ve bozuk `repomd.xml` reddedilir. CPU taraması temiz.
-- **6 Aralık 2026.** ROADMAP v5.0: yapı baştan kuruldu. Üç durumlu işaret (`[x]`, `[~]`, `[ ]`), faz tablosu, kayıtlı kararlar, tek kimlikli maddeler ve eski kimlik eşlemesi eklendi; P0/P1/P2, K/O ve H/T listelerindeki tekrarlar fazlara bağlandı, bayat durum cümleleri kaldırıldı.
+- **6 Aralık 2026.** ROADMAP v5.0: yapı baştan kuruldu. Tamam/açık işaretleri ve kısmi işler için biten/kalan alt maddeleri, faz tablosu, kayıtlı kararlar, tek kimlikli maddeler ve eski kimlik eşlemesi eklendi; P0/P1/P2, K/O ve H/T listelerindeki tekrarlar fazlara bağlandı, bayat durum cümleleri kaldırıldı.
