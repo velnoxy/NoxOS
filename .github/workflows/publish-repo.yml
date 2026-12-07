@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REPO_BUCKET: noxos-depo
+  REPO_BUCKET: depo
   REPO_URL: https://depo.velnoxy.lol
   REPO_CHANNEL: rolling/x86_64
   # Yayınlanan genel anahtarın birincil parmak izi (configs/etc/pki/rpm-gpg/RPM-GPG-KEY-noxos).
