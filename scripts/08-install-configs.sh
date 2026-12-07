@@ -83,6 +83,7 @@ ln -sfn ../usr/lib/os-release "$root/etc/os-release"
 
 install_into_root 0644 etc/dnf/dnf.conf etc/dnf/dnf.conf
 install_into_root 0644 etc/yum.repos.d/noxos.repo etc/yum.repos.d/noxos.repo
+install_into_root 0644 etc/pki/rpm-gpg/RPM-GPG-KEY-noxos etc/pki/rpm-gpg/RPM-GPG-KEY-noxos
 install_into_root 0644 etc/containers/registries.conf etc/containers/registries.conf
 install_into_root 0644 etc/containers/policy.json etc/containers/policy.json
 install_into_root 0644 etc/rpm/macros.noxos etc/rpm/macros.noxos
