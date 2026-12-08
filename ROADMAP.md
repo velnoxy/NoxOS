@@ -45,7 +45,7 @@ Her iş **tek bir kimlik** taşır (`F5-04` gibi: faz + sıra). Eski kimlikler (
 | 3 Geçici araçlar, chroot | Tamam | Chroot'ta yerel derleme, PTY | - |
 | 4 Nihai temel sistem | Kısmi | 79/79 paket, `systemd 257.8` açıldı, RPMDB'ye kayıtlı (Y) | GCC tam test paketi (F4-04) |
 | 5 Servisler ve donanım | Kısmi | 13 VM kontrolü BIOS+UEFI (Y) | CUPS/SANE, NVIDIA, Secure Boot imzalama, mikrokod initramfs, CI |
-| 6 DNF5/RPM ve Flatpak | Kısmi | `dnf5` imzalı depo, işlem testleri, `nox`, RPMDB bootstrap (176 paket), Flatpak ve `bwrap`; depo `depo.velnoxy.lol`'de canlı; 18 VM kontrolü BIOS+UEFI (Y) | Go/Rust araç zinciri: `podman`/`distrobox` katmanı, `rpm-sequoia` (F6-09, T-08); Flathub ağ testi |
+| 6 DNF5/RPM ve Flatpak | Kısmi | `rpm` 4.20.1 + Sequoia, `dnf5` imzalı depo, işlem testleri (eşzamanlı ve yarıda kesilen dahil), `nox`, RPMDB bootstrap (188 paket), Flatpak ve `bwrap`, LLVM/Rust/Go araç zinciri, `podman` + `distrobox`; depo `depo.velnoxy.lol`'de canlı; 20 VM kontrolü BIOS+UEFI (Y) | Flathub ağ testi (gerçek ağda), `aardvark-dns`, `nox deb2rpm` ve distrobox kutuları, CI |
 | 7 Grafik ve masaüstü | Açık | Yalnızca yapılandırma dosyaları | Tüm paket grafiği (Mesa, Qt6, Hyprland, Plasma ...) |
 | 8 Kurucu ve live ISO | Kısmi | Test ISO'su BIOS+UEFI'de `systemd`'ye açıldı (Y) | Calamares, kurucu işlem motoru, SDDM autologin, CI ISO |
 | 9 Doğrulama matrisi | Açık | - | Matrisin tamamı |
@@ -55,7 +55,7 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 ## 3. Kayıtlı kararlar
 
 - **Paket yöneticisi:** DNF5/RPM. Kurulu sistemde paket sahipliği RPMDB'de, işlemler `dnf5`'te; `nox` yalnızca kullanıcı arayüzü. `.nox` prototipi kaldırıldı.
-- **RPM sürümü:** `rpm` 4.19.1.1. 4.20 OpenPGP ayrıştırmasını yalnızca Sequoia'ya (Rust) bırakıyor; Sequoia olmadan imza işlemleri çalışmaz. Rust gelince 4.20+ ve `rpm-sequoia`'ya geçilecek (T-08).
+- **RPM sürümü:** `rpm` 4.20.1 + `rpm-sequoia` 1.10.3 (OpenSSL arka ucu). 4.20 OpenPGP ayrıştırmasını yalnızca Sequoia'ya (Rust) bırakıyor; Sequoia olmadan derlenen `rpm` her imzayı reddeder (T-08).
 - **Kurucu:** Calamares (K-01). Python önizlemesi geliştirme tanılaması olarak kalır.
 - **Yetkilendirme:** PAM (`linux-pam` 1.7.1) + polkit 126; `shadow` ve `systemd` PAM'lı derlenir.
 - **Secure Boot açık**, LUKS2, live kurtarma, güvenli grafik, medya bütünlüğü ve Windows yanına kurulum ilk sürüme dahil (O-01..O-05).
@@ -136,7 +136,7 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 
 ### Faz 5: Init, Çekirdek, Donanım ve Sistem Servisleri
 
-`scripts/10-build-phase5.sh` Faz 5 paketlerini (71 aşama, bağımlılıklar ve yeniden derlemeler dahil) tek sırayla derler; `iso/test-phase5-services.sh` **14 kontrolü** BIOS ve UEFI'de çalıştırır (Faz 5: `base`, `dbus`, `glib`, `iwd`, `networkmanager`, `tools`, `audio`, `pam`, `polkit`, `storage`, `power`, `firewall`, `system`; Faz 6: `dnf`). Sonuçlar konsol yerine ikinci seri porta (`ttyS1`) yazılır, hizmet başlatmaları `timeout 60` ile sınırlıdır. Kanıtların tümü yerel (Y); CI'da çalışmadı (F5-30).
+`scripts/10-build-phase5.sh` Faz 5 paketlerini (71 aşama, bağımlılıklar ve yeniden derlemeler dahil) tek sırayla derler; `iso/test-phase5-services.sh` **20 kontrolü** BIOS ve UEFI'de çalıştırır (Faz 5: `base`, `dbus`, `glib`, `iwd`, `networkmanager`, `tools`, `audio`, `pam`, `polkit`, `storage`, `power`, `firewall`, `system`; Faz 6: `dnf`, `flatpak`, `rpmdb`, `dnftx`, `nox`, `toolchain`, `podman`). Sonuçlar konsol yerine ikinci seri porta (`ttyS1`) yazılır, hizmet başlatmaları `timeout 60` ile sınırlıdır. Kanıtların tümü yerel (Y); CI'da çalışmadı (F5-30).
 
 **Sistem, kimlik ve yetki**
 * [x] **F5-01 systemd, logind, udev, journald** (LFS Bölüm 8, PAM'lı yeniden derlendi). Kanıt: Y, `base` ve `pam` kontrolleri.
@@ -207,7 +207,7 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 
 `scripts/11-build-phase6.sh` / `build-phase6-chroot.sh` ayrı bir durum dizini (`.phase6`) kullanır. Doğrulama `iso/test-phase5-services.sh` içindeki `dnf` kontrolüyle yapılır: VM içinde imzalı ve imzasız RPM üretilir, `createrepo_c` ile depo oluşturulup `repomd.xml` imzalanır, `dnf5 --installroot` ile kurulum denenir.
 
-* [x] **F6-01 RPM motoru (`rpm` 4.19.1.1).** libgcrypt, SQLite/NDB, iç OpenPGP ayrıştırıcısı. `rpmbuild` paket üretir, `rpmsign` ed25519 anahtarıyla imzalar (VM testi ed25519 kullanır), `rpm` imzayı doğrular. Kanıt: Y, `dnf` kontrolü. **Borç:** iç ayrıştırıcı "deprecated"; Rust gelince 4.20 + `rpm-sequoia` (T-08).
+* [x] **F6-01 RPM motoru (`rpm` 4.20.1 + `rpm-sequoia` 1.10.3).** SQLite/NDB, OpenPGP Sequoia (Rust, OpenSSL kripto arka ucu). `rpmbuild` paket üretir, `rpmsign` ed25519 anahtarıyla imzalar (VM testi ed25519 kullanır), `rpm` imzayı doğrular. Eski 4.19 dosyaları kurulumdan önce adıyla silinir (karışık kurulum "Duplicate Os entries" verir). Kanıt: Y, BIOS+UEFI, `dnf` ve `toolchain` kontrolleri (T-08).
 * [x] **F6-02 `libsolv` 0.7.41, `librepo` 1.22.1, `createrepo_c` 1.2.6, `dnf5` 5.4.9.0** (`fmt`, `toml11`, `libarchive`, `sqlite`, GnuPG zinciri: `libgpg-error`, `libassuan`, `npth`, `libgcrypt`, `libksba`, `gnupg` 2.4.8 `dirmngr`/`gpgsm`/`scdaemon` kapalı, `gpgme`). VM'de: yerel depo `createrepo_c` ile üretilir ve `repomd.xml` imzalanır; `dnf5 --installroot` imzalı paketi kurar, imzasız paketi reddeder, `repomd.xml` bozulunca depoyu reddeder (`gpgcheck=1`, `repo_gpgcheck=1`). Kanıt: Y, BIOS+UEFI, `dnf` kontrolü. `sdbus-c++` 2.4.0 ile `automatic`, `needs_restarting` ve diğer eklentiler ile systemd entegrasyonu (offline işlem, kapanma engelleme) açık; D-Bus arka plan hizmeti, Python/Perl/Ruby bağlayıcıları ve modülmd kapalı.
 * [ ] **F6-03 NoxOS uzak depo yapılandırması (P0-08).** Depo `https://depo.velnoxy.lol/rolling/$basearch/{core,desktop,apps}/` adresinde, Cloudflare R2 üzerinde barınır (`velnoxy.lol` DNS'i Cloudflare'de; tek seviyeli alt alan adı ücretsiz sertifikayla kapsanır).
   * [x] Adres kararı ve istemci yapılandırması: `configs/etc/yum.repos.d/noxos.repo` yeni adresi gösterir, her depoda `gpgcheck=1` ve `repo_gpgcheck=1` açık; `repo_manager.py` anahtar kimliği `NoxOS Package Signing <depo@velnoxy.lol>`. Kanıt: birim testleri (Y).
@@ -218,16 +218,20 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
   * [x] CI yayın hattı (`.github/workflows/publish-repo.yml`): `packaging/rpm/specs/` altındaki paketler alt anahtarla imzalanır, `core`/`desktop`/`apps` `createrepo_c` ile indekslenir, her `repomd.xml` imzalanır ve R2'ye yüklenir (paketler → repodata → `repomd.xml`); PR'larda yükleme yapılmaz. Kanıt: CI koşusu 47874556022, temiz Fedora kabında `dnf5` `noxos-repos`'u `depo.velnoxy.lol`'den `gpgcheck`/`repo_gpgcheck` zorunluyken kurdu ve anahtarı (`0x5E6A4D48`) içe aktardı.
   * [ ] NoxOS'un kendi `dnf5`'iyle (VM) yayınlanan depodan kurulum; depoya temel sistem ve masaüstü paketlerinin girmesi (F6-06, Faz 7).
 * [x] **F6-04 `nox` komut arayüzü (P0-07).** `nox --root` gerçek `dnf5` ile imzalı yerel depodan `install`, `list`, `info`, `search`, `update` ve `remove` yürütür; hedef kökte `dnf.conf` ve depo tanımı kullanılır. Salt okunur komutlar yetkisiz, değişiklik komutları `pkexec`/`sudo` ile çalışır. Kanıt: Y, BIOS+UEFI, `nox` kontrolü. Not: `nox` `dnf5`'e `-y` geçirmez; etkileşimsiz kullanımda hedef kökün `dnf.conf`'unda `assumeyes` gerekir.
-* [ ] **F6-05 İşlem bütünlüğü ve testleri (P1-08).**
+* [x] **F6-05 İşlem bütünlüğü ve testleri (P1-08).**
   * [x] Bağımlılık çözümü (bağımlı paket kendiliğinden gelir), dosya çakışması reddi (mevcut dosya ezilmez), `%config(noreplace)` korunması ve `.rpmnew`, güncelleme, kaldırmada kullanılmayan bağımlılığın temizlenmesi, ana kökün (`--installroot` dışı) değişmemesi; hatalı paket imzası ve bozuk `repomd.xml` reddi (F6-02). Kanıt: Y, BIOS+UEFI, `dnftx` ve `dnf` kontrolleri.
-  * [ ] Yarıda kesilen işlem, eşzamanlı işlem kilidi, bozuk RPM veritabanından kurtarma.
-* [x] **F6-06 RPM bootstrap ve sahiplik geçişi.** `scripts/12-rpm-bootstrap.sh` ve `packaging/rpm/generate_bootstrap_specs.py` LFS, Faz 5 ve Faz 6'nın 180 aşamasından 176 paket üretir (yeniden derlemeler asıl paketin adını alır: `systemd-pam` → `systemd`), dosyaları kurulu kökten paketleyip `rpm -U --justdb` ile yalnızca veritabanına yazar; `AutoProv` açık (`libc.so.6()(64bit)` `glibc` tarafından sağlanır), `/etc` dosyaları `%config(noreplace)`, sistem önbellekleri ve hesap dosyaları hariç. Betik yeniden çalıştırılabilir. Kanıt: Y, BIOS+UEFI, `rpmdb` kontrolü (`rpm -qf`, `rpm -V`, `dnf5 repoquery --installed`).
+  * [x] Eşzamanlı işlem: `%pre` betiği 15 sn bekleyen paketin kurulumu sürerken aynı köke ikinci `dnf5` işlemi başlatılır; ikisi de başarıyla biter ve iki paket de kurulu olur. Yarıda kesilen işlem: kurulum sırasında `dnf5` `SIGKILL` ile öldürülür; `rpm -qa` ve `rpm --rebuilddb` veritabanını açar, yeniden deneme paketi kurar. Kanıt: Y, BIOS+UEFI, `dnftx` kontrolü.
+* [x] **F6-06 RPM bootstrap ve sahiplik geçişi.** `scripts/12-rpm-bootstrap.sh` ve `packaging/rpm/generate_bootstrap_specs.py` LFS, Faz 5 ve Faz 6 aşamalarından 188 paket üretir (yeniden derlemeler asıl paketin adını alır: `systemd-pam` → `systemd`), dosyaları kurulu kökten paketleyip `rpm -U --justdb` ile yalnızca veritabanına yazar; `AutoProv` açık (`libc.so.6()(64bit)` `glibc` tarafından sağlanır), `/etc` dosyaları `%config(noreplace)`, sistem önbellekleri ve hesap dosyaları hariç. Betik yeniden çalıştırılabilir. Kanıt: Y, BIOS+UEFI, `rpmdb` kontrolü (`rpm -qf`, `rpm -V`, `dnf5 repoquery --installed`).
 * [ ] **F6-07 Flatpak grubu.**
   * [x] `flatpak` 1.18.6, `ostree` 2026.7, `bubblewrap` 0.13.1, `xdg-dbus-proxy` 0.1.9, `appstream` 1.0.6 (NoxOS yaması: `itstool` ve Docbook olmadan), `libxmlb`, `libyaml`, `json-glib`, `gdk-pixbuf` 2.42.12 (yalnızca PNG), `shared-mime-info` 2.4, `libseccomp`, `fuse3`, `pyparsing`; `flatpak` sistem yardımcısı kullanıcısı tarifte açılır. `bwrap` kullanıcı ad alanıyla korumalı alan açar. Kanıt: Y, BIOS+UEFI, `flatpak` kontrolü.
-  * [ ] Flathub'ın NoxOS'ta eklenmesi ve uygulama listesi: VM testinde `dl.flathub.org`'a HTTPS bağlantısı kurulamadı (`FLATHUB_SKIPPED_NO_NETWORK`); neden (QEMU ağı, DNS, saat ya da `zapret2` NFQUEUE) incelenmedi. GPU/32-bit runtime kurulumu.
+  * [ ] Flathub'ın NoxOS'ta eklenmesi ve uygulama listesi: VM testinde `dl.flathub.org`'a HTTPS bağlantısı kurulamadı (`FLATHUB_SKIPPED_NO_NETWORK`). Test bir koşuda DNS çözüp 443'te zaman aşımına uğradı, başka bir koşuda `zapret2` durdurulmuşken de DNS çözemedi; `zapret2` neden değil, QEMU TCG kullanıcı ağı (slirp) güvenilmez. Gerçek ağda (donanım ya da KVM) doğrulanacak. GPU/32-bit runtime kurulumu.
   * [ ] Wayland güvenlik bağlamı (`wayland_security_context`): Wayland gelince (Faz 7) `flatpak` yeniden derlenir.
 * [x] **F6-08 Flathub betiği (P1-10).** `flathub.setup.sh` açık `--system`/`--user` kapsamı kullanır, `remote-add` çıkış kodunu korur; gerçek Flatpak 1.14.6 ile iki kapsam, yeniden çalıştırma, bağlantı kesintisi ve bozuk depo tanımı doğrulandı. Kanıt: Y (host Flatpak). **Kalan (Faz 6):** NoxOS'ta kurulan Flatpak'la tekrar, GPU/32-bit runtime (F6-07 sonrası).
-* [ ] **F6-09 Evrensel paket katmanı.** `.deb` → `.rpm` köprüsü (`nox deb2rpm`), `podman` (`crun`, `conmon`, `slirp4netns`, `fuse-overlayfs`, `fuse3`) + `distrobox` ile AUR (`noxos-arch`) ve Debian `--sandbox` (`noxos-debian`), kullanıcı dizininde `.AppImage` yönetimi. `packaging/nox/universal.py` kod olarak var; bağımlılıklar (Go/Rust gerektirenler dahil) derlenmedi.
+* [ ] **F6-09 Evrensel paket katmanı.** `.deb` → `.rpm` köprüsü (`nox deb2rpm`), `podman` + `distrobox` ile AUR (`noxos-arch`) ve Debian `--sandbox` (`noxos-debian`), kullanıcı dizininde `.AppImage` yönetimi (`packaging/nox/universal.py`).
+  * [x] Araç zinciri: LLVM/Clang 23.1.7 (X86+AMDGPU, paylaşımlı `libLLVM`), Rust 1.100.1 (`cargo`, `clippy`, `rustfmt`; sistem LLVM'i), Go 1.27.4 (1.26.11 ikilisiyle önyükleme). VM'de Rust ve Go programı derlenip taban işlemcide çalıştı. Kanıt: Y, BIOS+UEFI, `toolchain` kontrolü.
+  * [x] Konteyner katmanı: `crun` 1.31, `conmon` 2.2.1, `fuse-overlayfs` 1.18, `passt`/`pasta` (`slirp4netns` yerine), `netavark` 2.1.0 (vendor kaynaklı, `protoc` yalnızca derleme için hazır ikili), `podman` 6.2.1, `distrobox` 1.8.2.6. Çekirdekte `BPF_SYSCALL` ve `CGROUP_BPF` açıldı (`crun` cgroup v2 aygıt denetimini eBPF ile yapar). VM'de imaj içe aktarılıp `podman run` çalıştı. Kanıt: Y, BIOS+UEFI, `podman` kontrolü.
+  * [ ] `aardvark-dns` (konteyner ağında ad çözümü), ağlı konteyner ve imaj çekme testi.
+  * [ ] `noxos-arch`/`noxos-debian` kutularının oluşturulması, `nox deb2rpm` ve `.AppImage` yönetiminin NoxOS'ta testi.
 * [x] **F6-10 Paket mimarisi kararı (P0-03).** Paket sahipliği RPMDB'de, işlemler DNF5'te; temel sistem RPMDB'ye kayıtlı (F6-06), işlemler `dnftx` ve `nox` testleriyle doğrulandı. Eski `noxpkg/` prototipi kaldırıldı.
 
 **Geçiş koşulu:** Temiz hedefte `nox` (`dnf5`) ile paket kurma, kaldırma, güncelleme ve sorgulama çalışır; yanlış imza/anahtar reddedilir ve hedef dışına yazma yapılmaz.
@@ -397,8 +401,8 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 ### Öneriler
 
 * [ ] **T-01 BLFS derleme grafiği.** Her paket için manifest girdisi, SHA-256, bağımlılık ve test kaydı.
-  * [x] Faz 5 grafiği (71 aşama) ve Faz 6 DNF5 zinciri (16 aşama).
-  * [ ] Faz 6 Flatpak grubu → Faz 7 grafik yığını (Mesa, Qt6, Hyprland, Quickshell, Caelestia, SDDM, Plasma) → Calamares.
+  * [x] Faz 5 grafiği (71 aşama) ve Faz 6 (DNF5 zinciri, Flatpak grubu, LLVM/Rust/Go, konteyner katmanı); manifestte 191 paket.
+  * [ ] Faz 7 grafik yığını (Mesa, Qt6, Hyprland, Quickshell, Caelestia, SDDM, Plasma) → Calamares.
 * [ ] **T-02 Ara kökleri saklama.** `build-system.yml` kökü 3 gün saklanan artifact olarak taşıyor; toolchain ve temel sistem kökleri release varlığı veya cache olarak tutulursa her düzeltmede 4 saatlik Faz 4 yeniden çalışmaz.
 * [ ] **T-03 İşlemci taban politikası.**
   * [x] `scan-cpu-instructions.sh` ve `qemu64` VM testi var.
@@ -407,7 +411,7 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 * [ ] **T-05 Secure Boot anahtarları.** İmzalama anahtarları depoya girmez; CI'da GitHub secrets, OVMF testi test anahtarlarıyla ayrı kaydedilir. Anahtar değişimi O-05 ve F8 ile birlikte planlanır.
 * [ ] **T-06 Helium paketleme kararı.** Manifestte `build: custom`; upstream ikilisini RPM olarak yeniden paketleme, lisans ve sandbox gereksinimleri değerlendirilmeli (upstream çıktı biçimi **doğrulanmadı**).
 * [ ] **T-07 Yayın kapısı.** Release etiketi Faz 9 matrisinin geçmesine ve H-01..H-07'nin kapanmasına bağlanmalı; workflow başarısızlıkta ISO yayınlamıyor (yalnızca artifact).
-* [ ] **T-08 Rust araç zinciri ve `rpm-sequoia`.** `rpm` 4.19.1.1'in iç OpenPGP ayrıştırıcısı "deprecated"; Rust gelince `rpm` 4.20+ ve `rpm-sequoia`'ya geçilecek. Rust ayrıca Matugen, Quickshell yardımcıları ve `zram-generator` için gerekir.
+* [x] **T-08 Rust araç zinciri ve `rpm-sequoia`.** Rust 1.100.1 derlendi, `rpm` 4.20.1 + `rpm-sequoia` 1.10.3'e geçildi (F6-01). Rust ayrıca Faz 7'de Matugen, Quickshell yardımcıları ve `zram-generator` için kullanılacak. Not: Rust ilk derlemede `stage0` derleyicisini ağdan indirir; chroot'a host DNS ayarı kopyalanır (`04-enter-chroot.sh`).
 * [ ] **T-09 İmza doğrulaması.** Özetleri yalnızca ilk indirmeden sabitlenmiş paketler için resmi `sha256sum`/GPG imzasıyla doğrulama (F0-02).
 * [x] **T-10 `sdbus-c++`.** `sdbus-c++` 2.4.0 kuruldu; `dnf5` `automatic` (otomatik güncelleme) ve `needs_restarting` eklentileriyle derlendi. `dnf5` D-Bus arka plan hizmeti PackageKit/Discover ile birlikte Faz 7'de.
 
@@ -471,3 +475,12 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
 - **7 Aralık 2026.** NoxOS paket imzalama anahtarı kullanıcı tarafından Ubuntu WSL'de üretildi (ed25519 birincil yalnızca onaylama, ed25519 imzalama alt anahtarı). Genel anahtar depoya eklendi ve `08-install-configs.sh` ile kuruluyor (`.gitattributes` satır sonunu LF'de tutuyor). NoxOS `rpm` 4.19 anahtarı içe aktardı ve alt anahtarla imzalanan test paketini doğruladı. CI secret'ları (`NOXOS_SIGNING_KEY`, `NOXOS_SIGNING_PASSPHRASE`) eklendi, yedekler USB'de.
 - **7 Aralık 2026.** NoxOS paket deposu canlıya alındı: `https://depo.velnoxy.lol/rolling/x86_64/{core,desktop,apps}/`. İlk paket `noxos-repos` (depo tanımları + genel anahtar). `publish-repo.yml` paketi gerçek alt anahtarla imzaladı, üç depoyu indeksleyip `repomd.xml` dosyalarını imzaladı ve R2 alanı `depo`'ya yükledi; temiz Fedora kabında `dnf5` paketi depodan imza doğrulamasıyla kurdu. Yerelden yapılan bağımsız kontrolde `repomd.xml` imzası yayınlanan genel anahtarla `Good signature` verdi.
 - **7 Aralık 2026.** Faz 6'nın Go/Rust gerektirmeyen kalanı tamamlandı. Flatpak grubu derlendi (`shared-mime-info`, `gdk-pixbuf`, `appstream` için `itstool`/Docbook'suz NoxOS yaması `packaging/patches/`, `pyparsing`); `sdbus-c++` ile `dnf5` eklentileri açıldı; `scripts/12-rpm-bootstrap.sh` temel sistemi 176 paket olarak RPM veritabanına kaydetti (sürüm ayrıştırıcısı `dnf5-5.4.9.0` gibi rakamlı adları ve git özetli sürümleri doğru ayırır; `rpm` 4.19 tırnak içinde glob karakterlerini harf olarak alır). VM testine `flatpak`, `rpmdb`, `dnftx` ve `nox` kontrolleri eklendi; 18 kontrol BIOS ve UEFI'de geçti. Flathub ağ testi VM'de HTTPS bağlantısı kurulamadığı için atlandı.
+- **8 Aralık 2026.** Faz 6'nın Go/Rust gerektiren kısmı tamamlandı. LLVM/Clang 23.1.7, Rust 1.100.1 ve Go 1.27.4 derlendi; `rpm` 4.20.1 + `rpm-sequoia` 1.10.3'e geçildi (T-08). Konteyner katmanı derlendi: `crun`, `conmon`, `fuse-overlayfs`, `passt`, `netavark`, `podman` 6.2.1, `distrobox`. Sorunlar ve çözümler:
+  * LLVM bellek yetersizliğinden öldürüldü: iş sayısı bellekten hesaplanıyor (iş başına ~1,5 GB), WSL belleği 12 GB yapıldı.
+  * `rpm-sequoia` `libclang` istedi: Clang aşaması eklendi.
+  * Eski `rpm` dosyalarını silen geniş desen `librpm_sequoia`'yı da siliyordu: dört kütüphane adıyla silinir.
+  * `netavark`'ın `build.rs` dosyası `proto` dizinini yanlış yerde arıyordu: `sed` ile düzeltilip `grep` ile doğrulanır.
+  * `crun` "bpf create: Function not implemented" verdi: çekirdeğe `BPF_SYSCALL` ve `CGROUP_BPF` eklendi.
+  * Rust `stage0` indirmesi chroot'ta DNS çözemedi: `04-enter-chroot.sh` host `resolv.conf`'unu kopyalar.
+
+  Başarısız derlemelerin `/tmp` artıkları her çalıştırmada temizlenir. `dnftx` kontrolü eşzamanlı ve `SIGKILL` ile kesilen işlemleri kapsıyor (F6-05); `toolchain` ve `podman` kontrolleri eklendi. Sonuç: RPMDB 188 paket, **20 kontrol BIOS ve UEFI'de geçti**, CPU taraması temiz (Rust/Go/LLVM çalışma zamanı seçimi yapan dosyalar izin listesinde). Flathub VM'de yine atlandı; `zapret2` durdurulunca da ağ yoktu, neden QEMU kullanıcı ağı.

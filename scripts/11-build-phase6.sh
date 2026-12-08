@@ -22,6 +22,12 @@ from pathlib import Path
 manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["packages"]
 blfs_dir = Path(sys.argv[2])
 order = [
+    "llvm",
+    "clang",
+    "rust",
+    "go",
+    "go-bootstrap",
+    "rpm-sequoia",
     "libarchive",
     "sqlite",
     "libgpg-error",
@@ -52,6 +58,15 @@ order = [
     "ostree",
     "python-pyparsing",
     "flatpak",
+    "crun",
+    "conmon",
+    "fuse-overlayfs",
+    "passt",
+    "protoc-bin",
+    "netavark-vendor",
+    "netavark",
+    "podman",
+    "distrobox",
 ]
 for pkg in order:
     info = manifest[pkg]

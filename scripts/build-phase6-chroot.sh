@@ -5,6 +5,9 @@ export LC_ALL=C
 state=/sources/.phase6
 src=/sources/blfs
 mkdir -p "$state/logs" "$state/files"
+# Başarısız aşamalar geçici dizinlerini bırakır (set -e silmeden çıkar); aynı anda tek derleme
+# çalıştığı için önceki çalıştırmanın artıkları burada temizlenir (LLVM/Rust denemeleri GB'larca yer tutar).
+rm -rf /tmp/noxos-p5.* /tmp/noxos-p5-dest.*
 
 build_stage() {
     local name=$1
@@ -55,6 +58,112 @@ build_stage() {
     printf '[TAMAM] %s (%s dosya)\n' "$name" "$(wc -l < "$state/files/$name.files")"
 }
 
+
+# =====================================================================================
+# Faz 6, grup 0: LLVM, Rust ve Go araç zincirleri (rpm-sequoia, podman ve Faz 7 için)
+# =====================================================================================
+
+# LLVM: yalnızca LLVM (clang yok); X86 ve AMDGPU hedefleri (Mesa için), paylaşımlı kütüphane.
+build_stage llvm llvm-project-23.1.7.src.tar.xz bash -ec '
+    # Ağır C++ dosyaları derleyici başına ~1,5 GB bellek ister: iş sayısı belleğe göre sınırlanır.
+    jobs=$(awk -v n="$(nproc)" "/MemTotal/ { j = int(\$2 / 1572864); if (j < 1) j = 1; if (j > n) j = n; print j }" /proc/meminfo)
+    echo "LLVM paralel iş: $jobs"
+    mkdir nox-build
+    cd nox-build
+    cmake ../llvm -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_BUILD_TYPE=Release -DLLVM_TARGETS_TO_BUILD="X86;AMDGPU" \
+        -DLLVM_BUILD_LLVM_DYLIB=ON -DLLVM_LINK_LLVM_DYLIB=ON -DLLVM_ENABLE_RTTI=ON \
+        -DLLVM_ENABLE_FFI=ON -DLLVM_INSTALL_UTILS=ON -DLLVM_ENABLE_ZLIB=ON -DLLVM_ENABLE_ZSTD=ON \
+        -DLLVM_INCLUDE_TESTS=OFF -DLLVM_BUILD_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+        -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_ASSERTIONS=OFF \
+        -DLLVM_HOST_TRIPLE=x86_64-pc-linux-gnu \
+        -DLLVM_PARALLEL_COMPILE_JOBS="$jobs" -DLLVM_PARALLEL_LINK_JOBS=1
+    ninja -j"$jobs"
+    DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+# Clang: kurulu LLVM'e karşı bağımsız derlenir. bindgen kullanan Rust paketleri (rpm-sequoia ->
+# openssl-sys) libclang ister; Faz 7'de Mesa da Clang kullanır.
+build_stage clang llvm-project-23.1.7.src.tar.xz bash -ec '
+    jobs=$(awk -v n="$(nproc)" "/MemTotal/ { j = int(\$2 / 1572864); if (j < 1) j = 1; if (j > n) j = n; print j }" /proc/meminfo)
+    echo "Clang paralel iş: $jobs"
+    mkdir nox-build-clang
+    cd nox-build-clang
+    cmake ../clang -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR=/usr/lib/cmake/llvm \
+        -DLLVM_LINK_LLVM_DYLIB=ON -DCLANG_LINK_CLANG_DYLIB=ON -DCLANG_PLUGIN_SUPPORT=ON \
+        -DCLANG_INCLUDE_TESTS=OFF -DCLANG_INCLUDE_DOCS=OFF -DLLVM_INCLUDE_TESTS=OFF \
+        -DLLVM_PARALLEL_COMPILE_JOBS="$jobs" -DLLVM_PARALLEL_LINK_JOBS=1
+    ninja -j"$jobs"
+    DESTDIR="$NOXOS_STAGE" ninja install
+    ls "$NOXOS_STAGE"/usr/lib/libclang.so*
+'
+
+# Rust: sistem LLVM kullanılır; ilk aşama derleyicisi (stage0) static.rust-lang.org adresinden
+# indirilir (chroot DNS ayarı 04-enter-chroot.sh). Bağımlı crate kaynakları arşivin içinde.
+build_stage rust rustc-1.100.1-src.tar.xz bash -ec '
+    jobs=$(awk -v n="$(nproc)" "/MemTotal/ { j = int(\$2 / 1572864); if (j < 1) j = 1; if (j > n) j = n; print j }" /proc/meminfo)
+    echo "Rust paralel iş: $jobs"
+    cat > bootstrap.toml <<TOML
+change-id = "ignore"
+
+[llvm]
+link-shared = true
+
+[build]
+jobs = $jobs
+description = "NoxOS"
+docs = false
+extended = true
+tools = ["cargo", "clippy", "rustfmt", "src"]
+locked-deps = true
+vendor = true
+
+[install]
+prefix = "/usr"
+docdir = "share/doc/rustc-1.100.1"
+
+[rust]
+channel = "stable"
+
+[target.x86_64-unknown-linux-gnu]
+llvm-config = "/usr/bin/llvm-config"
+TOML
+    export CARGO_HOME="$PWD/.cargo-home"
+    python3 x.py build
+    DESTDIR="$NOXOS_STAGE" python3 x.py install
+    rm -f "$NOXOS_STAGE/usr/lib/rustlib/install.log" "$NOXOS_STAGE/usr/lib/rustlib/uninstall.sh"
+    "$NOXOS_STAGE/usr/bin/rustc" --version
+'
+
+# Go: resmi go1.26.11 ikili dağıtımıyla (özeti go.dev ile doğrulanır) go1.27.4 kaynaktan derlenir;
+# /usr/lib/go altına kurulur. Varsayılan GOAMD64=v1 (taban x86-64).
+build_stage go go1.27.4.src.tar.gz bash -ec '
+    boot=$(mktemp -d /tmp/go-bootstrap.XXXXXXXX)
+    tar -xf /sources/blfs/go1.26.11.linux-amd64.tar.gz -C "$boot"
+    cd src
+    GOROOT_BOOTSTRAP="$boot/go" GOCACHE=/tmp/go-build-cache ./make.bash
+    cd ..
+    rm -rf "$boot"
+    mkdir -p "$NOXOS_STAGE/usr/lib/go" "$NOXOS_STAGE/usr/bin"
+    for item in bin pkg src lib misc api VERSION go.env; do
+        [ -e "$item" ] && cp -a "$item" "$NOXOS_STAGE/usr/lib/go/"
+    done
+    rm -rf "$NOXOS_STAGE/usr/lib/go/pkg/obj"
+    ln -s ../lib/go/bin/go "$NOXOS_STAGE/usr/bin/go"
+    ln -s ../lib/go/bin/gofmt "$NOXOS_STAGE/usr/bin/gofmt"
+    "$NOXOS_STAGE/usr/lib/go/bin/go" version
+'
+
+# rpm-sequoia: rpm 4.20 için OpenPGP arka ucu (Sequoia), OpenSSL kripto arka ucuyla.
+# Crate bağımlılıkları derleme sırasında crates.io adresinden indirilir.
+build_stage rpm-sequoia rpm-sequoia-1.10.3.tar.gz bash -ec '
+    export CARGO_HOME="$PWD/.cargo-home" PREFIX=/usr LIBDIR=/usr/lib
+    cargo build --release --no-default-features --features crypto-openssl
+    install -Dm0755 target/release/librpm_sequoia.so "$NOXOS_STAGE/usr/lib/librpm_sequoia.so.1"
+    ln -s librpm_sequoia.so.1 "$NOXOS_STAGE/usr/lib/librpm_sequoia.so"
+    install -Dm0644 target/release/rpm-sequoia.pc "$NOXOS_STAGE/usr/lib/pkgconfig/rpm-sequoia.pc"
+'
 
 # =====================================================================================
 # Faz 6, grup 1: RPM / DNF5 zinciri
@@ -121,10 +230,10 @@ build_stage gpgme gpgme-1.24.3.tar.bz2 bash -ec '
     make DESTDIR="$NOXOS_STAGE" install
 '
 
-# rpm 4.19.1.1: 4.20 OpenPGP ayrıştırmasını yalnızca Sequoia'ya (Rust) bırakıyor; Sequoia olmadan imza
-# kontrolü ve imzalama çalışmaz ("Unsupported OpenPGP signature"). 4.19 iç ayrıştırıcıyı hâlâ taşır.
-# Crypto libgcrypt, veritabanı SQLite/NDB; Python, SELinux, audit, D-Bus, Sequoia ve NLS kapalı.
-build_stage rpm rpm-4.19.1.1.tar.gz bash -ec '
+# rpm 4.20.1: OpenPGP işlemleri rpm-sequoia (Rust, OpenSSL kripto) ile. Sequoia olmadan 4.20
+# imzaları reddeden bir taslağa düşer; bu yüzden rpm-sequoia önce derlenir (grup 0).
+# Özet kriptosu libgcrypt, veritabanı SQLite/NDB; Python, SELinux, audit, D-Bus ve NLS kapalı.
+build_stage rpm rpm-4.20.1.tar.bz2 bash -ec '
     mkdir nox-build
     cd nox-build
     cmake .. -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
@@ -132,9 +241,16 @@ build_stage rpm rpm-4.19.1.1.tar.gz bash -ec '
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
         -DENABLE_PYTHON=OFF -DENABLE_NLS=OFF -DENABLE_OPENMP=OFF -DENABLE_TESTSUITE=OFF \
         -DWITH_SELINUX=OFF -DWITH_DBUS=OFF -DWITH_AUDIT=OFF -DWITH_FAPOLICYD=OFF \
-        -DWITH_SEQUOIA=OFF -DWITH_INTERNAL_OPENPGP=ON -DWITH_OPENSSL=OFF -DWITH_LIBDW=OFF
+        -DWITH_SEQUOIA=ON -DWITH_OPENSSL=OFF -DWITH_LIBDW=OFF
     make -j"$(nproc)"
+    # Başka bir rpm sürümünün dosyaları kalırsa iki sürüm karışır ("Duplicate Os entries");
+    # kurulumdan önce eski rpm dosyaları kaldırılır.
+    rm -rf /usr/lib/rpm /usr/lib/rpm-plugins /usr/include/rpm /usr/lib/cmake/rpm
+    # Adlar açıkça yazılır: librpm*.so* kalıbı librpm_sequoia.so dosyasını da siler.
+    rm -f /usr/lib/librpm.so* /usr/lib/librpmio.so* /usr/lib/librpmbuild.so* /usr/lib/librpmsign.so* \
+        /usr/lib/pkgconfig/rpm.pc
     make DESTDIR="$NOXOS_STAGE" install
+    LD_LIBRARY_PATH="$NOXOS_STAGE/usr/lib" "$NOXOS_STAGE/usr/bin/rpm" --version
 '
 
 build_stage libsolv libsolv-0.7.41.tar.gz bash -ec '
@@ -353,6 +469,76 @@ build_stage flatpak flatpak-1.18.6.tar.xz bash -ec '
         -Dsystemdsystemunitdir=/usr/lib/systemd/system
     ninja
     DESTDIR="$NOXOS_STAGE" ninja install
+'
+
+# =====================================================================================
+# Faz 6, grup 3: konteyner katmanı (podman, crun, conmon, pasta, fuse-overlayfs, distrobox)
+# =====================================================================================
+
+build_stage crun crun-1.31.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+build_stage conmon conmon-2.2.1.tar.gz bash -ec '
+    make PREFIX=/usr bin/conmon
+    install -Dm0755 bin/conmon "$NOXOS_STAGE/usr/bin/conmon"
+'
+
+build_stage fuse-overlayfs fuse-overlayfs-1.18.tar.gz bash -ec '
+    ./autogen.sh
+    ./configure --prefix=/usr
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# passt/pasta: rootless konteynerler için kullanıcı alanı ağ yığını.
+build_stage passt passt-2026_12_04.a39d958.tar.bz2 bash -ec '
+    make VERSION=2026_12_04.a39d958
+    make DESTDIR="$NOXOS_STAGE" prefix=/usr install
+'
+
+# netavark: podman 6 ağ arka ucu; podman onsuz hiçbir komutu çalıştırmaz (import dahil).
+# Crate bağımlılıkları netavarkın kendi vendor arşivinden (ağsız). DHCP vekili için gereken protoc,
+# resmi protoc ikilisinden yalnızca derleme sırasında kullanılır, sisteme kurulmaz.
+build_stage netavark netavark-2.1.0.tar.gz bash -ec '
+    # build.rs src/proto/proxy.proto dosyasını "proto" arama yolu dışından verir; yeni protoc bunu
+    # reddeder. Arama yolu kaynak köküne (.) çevrilir.
+    sed -i "s|&\[Path::new(\"proto\")\]|\&[Path::new(\".\")]|" build.rs
+    grep -q "Path::new(\".\")" build.rs
+    tar -xf /sources/blfs/netavark-v2.1.0-vendor.tar.gz
+    mkdir -p .cargo
+    cat > .cargo/config.toml <<TOML
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+TOML
+    pt=$(mktemp -d /tmp/protoc.XXXXXXXX)
+    python3 -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" \
+        /sources/blfs/protoc-36.2-linux-x86_64.zip "$pt"
+    chmod 0755 "$pt/bin/protoc"
+    export PROTOC="$pt/bin/protoc" PROTOC_INCLUDE="$pt/include" CARGO_HOME="$PWD/.cargo-home"
+    cargo build --release --frozen
+    install -Dm0755 target/release/netavark "$NOXOS_STAGE/usr/libexec/podman/netavark"
+    rm -rf "$pt"
+    "$NOXOS_STAGE/usr/libexec/podman/netavark" --version
+'
+
+# podman: Go ile; btrfs ve devicemapper sürücüleri kapalı, imza doğrulaması saf Go OpenPGP ile.
+# Ağ arka ucu netavark; aardvark-dns (kullanıcı tanımlı ağlarda DNS) yok.
+build_stage podman podman-6.2.1.tar.gz bash -ec '
+    export GOCACHE=/tmp/podman-go-cache GOPATH=/tmp/podman-gopath GOFLAGS=-buildvcs=false
+    make PREFIX=/usr BUILDTAGS="seccomp systemd exclude_graphdriver_btrfs exclude_graphdriver_devicemapper containers_image_openpgp" \
+        binaries
+    make PREFIX=/usr DESTDIR="$NOXOS_STAGE" install.bin install.systemd
+    rm -rf /tmp/podman-go-cache /tmp/podman-gopath
+'
+
+build_stage distrobox distrobox-1.8.2.6.tar.gz bash -ec '
+    ./install --prefix "$NOXOS_STAGE/usr"
 '
 
 touch "$state/verified"
