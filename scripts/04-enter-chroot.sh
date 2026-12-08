@@ -73,6 +73,14 @@ exec unshare --mount --pid --fork --kill-child --propagation private -- bash -eu
     mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
     mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
     mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs "$root/run"
+    # Hedefin /etc/resolv.conf dosyası systemd-resolved bağlantısıdır ve boş /run içinde boşa düşer;
+    # derleme sırasında ağ gerektiren araçlar (Rust stage0, cargo) için host DNS ayarı geçici olarak
+    # bu tmpfs içine konur. Hedef kök değişmez.
+    if [ -r /etc/resolv.conf ]; then
+        mkdir -p "$root/run/systemd/resolve"
+        cp -L /etc/resolv.conf "$root/run/systemd/resolve/stub-resolv.conf"
+        cp -L /etc/resolv.conf "$root/run/systemd/resolve/resolv.conf"
+    fi
     exec chroot "$root" /usr/bin/env -i HOME=/root TERM="${TERM:-dumb}" LC_ALL=C \
         PATH=/usr/bin:/usr/sbin MAKEFLAGS="-j$(nproc)" "$@"
 ' noxos-chroot "$root" "$@"

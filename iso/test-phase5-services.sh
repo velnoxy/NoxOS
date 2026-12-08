@@ -17,9 +17,15 @@ source_dir=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
 mkdir -p -- "$output"
 work=$(mktemp -d -- "$output/.noxos-p5-test.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-stage=$work/rootfs
-mkdir -p -- "$stage"
-cp -a -- "$rootfs/." "$stage/"
+# NOXOS_TEST_INPLACE=1: ROOTFS zaten atılacak bir kopyaysa (07-stage-live-rootfs.sh çıktısı) ikinci
+# bir kopya alınmaz, doğrulama hizmeti doğrudan ona eklenir. Kök büyüdükçe bu on GB'larca yer kazandırır.
+if [[ ${NOXOS_TEST_INPLACE:-0} == 1 ]]; then
+    stage=$rootfs
+else
+    stage=$work/rootfs
+    mkdir -p -- "$stage"
+    cp -a -- "$rootfs/." "$stage/"
+fi
 
 if [[ $mod_root != - ]]; then
     mod_root=$(realpath -e -- "$mod_root")
@@ -281,6 +287,10 @@ SPEC
     mkspec nox-tx-conf 1 "" "echo v1 > %{buildroot}/etc/nox-tx.conf" "%config(noreplace) /etc/nox-tx.conf" || return 1
     mkspec nox-tx-conf 2 "" "echo v2 > %{buildroot}/etc/nox-tx.conf" "%config(noreplace) /etc/nox-tx.conf" || return 1
     mkspec nox-tx-conflict 1 "" "echo other > %{buildroot}/usr/share/nox-tx/lib.txt" "/usr/share/nox-tx/lib.txt" || return 1
+    mkspec nox-tx-slow 1 "%pre -p <lua>
+posix.sleep(15)" "echo slow > %{buildroot}/usr/share/nox-tx/slow.txt" "/usr/share/nox-tx/slow.txt" || return 1
+    mkspec nox-tx-slow2 1 "%pre -p <lua>
+posix.sleep(15)" "echo slow2 > %{buildroot}/usr/share/nox-tx/slow2.txt" "/usr/share/nox-tx/slow2.txt" || return 1
     for rpmfile in "$w"/rpmb/RPMS/noarch/*.rpm; do
         case "$rpmfile" in *nox-test-unsigned-*) continue ;; esac
         rpmsign --addsign --define "_gpg_name NoxOS Test" --define "_gpg_path $w/gnupg" \
@@ -337,6 +347,23 @@ chk_flatpak() {
         echo "FLATHUB_APPS=$(wc -l < /tmp/flathub-ls.log)"
     else
         echo "FLATHUB_SKIPPED_NO_NETWORK"
+        echo "NETDIAG date: $(date -u)"
+        ip -4 addr show 2>&1 | grep -E "inet |^[0-9]" | sed 's/^/NETDIAG addr: /'
+        ip route 2>&1 | sed 's/^/NETDIAG route: /'
+        resolvectl query dl.flathub.org 2>&1 | head -3 | sed 's/^/NETDIAG dns: /'
+        curl -sS -o /dev/null --max-time 20 https://dl.flathub.org/repo/flathub.flatpakrepo 2>&1 | sed 's/^/NETDIAG curl: /'
+        curl -sS -o /dev/null --max-time 20 http://dl.flathub.org/ 2>&1 | sed 's/^/NETDIAG curl-http: /'
+        nft list ruleset 2>/dev/null | grep -c queue | sed 's/^/NETDIAG nfqueue-rules: /'
+        # zapret2 (NFQUEUE) QEMU kullanıcı modu ağında HTTPS'i bozuyor mu? Durdurup tekrar dene.
+        # Doğrulama hizmeti zapret2'yi Requires= ile ister: bağımlılıklar yok sayılmazsa durdurma
+        # doğrulama hizmetinin kendisini de durdurmaya çalışır ve kilitlenir.
+        systemctl --job-mode=ignore-dependencies stop zapret2.service
+        if curl -fsS -o /dev/null --max-time 30 https://dl.flathub.org/repo/flathub.flatpakrepo 2>/tmp/zapret-off.log; then
+            echo "NETDIAG https-without-zapret2: OK"
+        else
+            echo "NETDIAG https-without-zapret2: FAIL $(tail -1 /tmp/zapret-off.log)"
+        fi
+        systemctl --job-mode=ignore-dependencies start zapret2.service
     fi
 }
 
@@ -381,6 +408,30 @@ chk_dnftx() {
     rpm --root "$r" -q nox-tx-lib >/dev/null 2>&1 && { echo "DNFTX_UNUSED_DEPENDENCY_LEFT"; return 1; }
     rpm -q nox-tx-app nox-tx-lib nox-tx-conf >/dev/null 2>&1 && { echo "DNFTX_HOST_RPMDB_TOUCHED"; return 1; }
     [ ! -e /usr/share/nox-tx ] && [ ! -e /etc/nox-tx.conf ] || { echo "DNFTX_HOST_FILES_TOUCHED"; return 1; }
+    # Eşzamanlı işlem: ikinci dnf5 kilidi bekler; ikisi de tamamlanmalı, veritabanı tutarlı kalmalı.
+    dnfr install nox-tx-slow >"$w/tx-c1.log" 2>&1 &
+    p1=$!
+    sleep 4
+    dnfr install nox-tx-lib >"$w/tx-c2.log" 2>&1
+    c2=$?
+    wait "$p1"
+    c1=$?
+    if [ "$c1" != 0 ] || [ "$c2" != 0 ]; then
+        echo "DNFTX_CONCURRENT_FAILED c1=$c1 c2=$c2"; tail -5 "$w/tx-c1.log"; tail -5 "$w/tx-c2.log"; return 1
+    fi
+    rpm --root "$r" -q nox-tx-slow nox-tx-lib >/dev/null 2>&1 || { echo "DNFTX_CONCURRENT_MISSING"; return 1; }
+    # Yarıda kesilen işlem: dnf5 öldürülür; veritabanı okunabilir kalmalı, yeniden kurulabilmeli.
+    dnfr install nox-tx-slow2 >"$w/tx-kill.log" 2>&1 &
+    pk=$!
+    sleep 8
+    pkill -9 -f "installroot=$r" 2>/dev/null
+    kill -9 "$pk" 2>/dev/null
+    wait "$pk" 2>/dev/null
+    echo "DNFTX_KILLED_AT: $(tail -1 "$w/tx-kill.log" 2>/dev/null)"
+    rpm --root "$r" -qa >/dev/null 2>&1 || { echo "DNFTX_RPMDB_BROKEN_AFTER_KILL"; return 1; }
+    rpm --root "$r" --rebuilddb >/dev/null 2>&1 || { echo "DNFTX_REBUILDDB_FAILED"; return 1; }
+    dnfr install nox-tx-slow2 >"$w/tx-retry.log" 2>&1 || { echo "DNFTX_RETRY_AFTER_KILL_FAILED"; tail -10 "$w/tx-retry.log"; return 1; }
+    rpm --root "$r" -q nox-tx-slow2 >/dev/null 2>&1 || { echo "DNFTX_RETRY_NOT_INSTALLED"; return 1; }
 }
 
 # F6-04 nox kabulü: nox --root gerçek dnf5 ile kurar, sorgular, günceller ve kaldırır.
@@ -402,6 +453,45 @@ chk_nox() {
     nox --root "$r" remove nox-tx-app >"$w/nox-remove.log" 2>&1 || { echo "NOX_REMOVE_FAILED"; tail -10 "$w/nox-remove.log"; return 1; }
     rpm --root "$r" -q nox-tx-app >/dev/null 2>&1 && { echo "NOX_REMOVE_LEFT_PACKAGE"; return 1; }
     return 0
+}
+
+# Faz 6 araç zincirleri: LLVM, Rust ve Go; VM içinde küçük programlar derlenip çalıştırılır.
+chk_toolchain() {
+    llvm-config --version >/dev/null 2>&1 || { echo "MISSING_LLVM"; return 1; }
+    rustc --version >/dev/null 2>&1 || { echo "MISSING_RUSTC"; return 1; }
+    cargo --version >/dev/null 2>&1 || { echo "MISSING_CARGO"; return 1; }
+    go version >/dev/null 2>&1 || { echo "MISSING_GO"; return 1; }
+    rpm --version 2>&1 | grep -q ' 4\.20\.' || { echo "RPM_NOT_420: $(rpm --version)"; return 1; }
+    t=/tmp/tc
+    mkdir -p "$t"
+    printf 'fn main() { println!("rust-ok"); }\n' > "$t/h.rs"
+    rustc -o "$t/hr" "$t/h.rs" >"$t/rustc.log" 2>&1 || { echo "RUSTC_COMPILE_FAILED"; tail -5 "$t/rustc.log"; return 1; }
+    [ "$("$t/hr")" = rust-ok ] || { echo "RUST_PROGRAM_FAILED"; return 1; }
+    printf 'package main\nimport "fmt"\nfunc main() { fmt.Println("go-ok") }\n' > "$t/h.go"
+    out=$(cd "$t" && HOME="$t" GOCACHE="$t/gocache" GOPATH="$t/gopath" go run h.go 2>&1) \
+        || { echo "GO_RUN_FAILED: $out"; return 1; }
+    [ "$out" = go-ok ] || { echo "GO_PROGRAM_FAILED: $out"; return 1; }
+}
+
+# Konteyner katmanı: podman yerel imajı crun ile çalıştırır (ağsız, vfs depolama); araçlar mevcut.
+chk_podman() {
+    for b in podman crun conmon pasta fuse-overlayfs distrobox; do
+        command -v "$b" >/dev/null 2>&1 || { echo "MISSING_$b"; return 1; }
+    done
+    t=/tmp/podtest
+    rm -rf "$t"
+    mkdir -p "$t/rootfs"
+    for f in /usr/bin/bash $(ldd /usr/bin/bash | grep -o '/[^ ]*'); do
+        mkdir -p "$t/rootfs$(dirname "$f")"
+        cp -L "$f" "$t/rootfs$f"
+    done
+    tar -C "$t/rootfs" -cf "$t/img.tar" .
+    P="podman --storage-driver vfs --root $t/storage --runroot $t/run"
+    $P import "$t/img.tar" localhost/noxos-test:1 >"$t/import.log" 2>&1 || { echo "PODMAN_IMPORT_FAILED"; tail -5 "$t/import.log"; return 1; }
+    out=$($P run --rm --network none localhost/noxos-test:1 /usr/bin/bash -c 'echo podman-ok' 2>&1) \
+        || { echo "PODMAN_RUN_FAILED: $out"; return 1; }
+    [ "$out" = podman-ok ] || { echo "PODMAN_RUN_OUTPUT: $out"; return 1; }
+    distrobox version >/dev/null 2>&1 || { echo "DISTROBOX_BROKEN"; return 1; }
 }
 
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
@@ -439,6 +529,8 @@ run_check flatpak chk_flatpak
 run_check rpmdb chk_rpmdb
 run_check dnftx chk_dnftx
 run_check nox chk_nox
+run_check toolchain chk_toolchain
+run_check podman chk_podman
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"

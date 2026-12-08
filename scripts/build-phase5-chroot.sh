@@ -5,6 +5,9 @@ export LC_ALL=C
 state=/sources/.phase5
 src=/sources/blfs
 mkdir -p "$state/logs" "$state/files"
+# Başarısız aşamalar geçici dizinlerini bırakır (set -e silmeden çıkar); aynı anda tek derleme
+# çalıştığı için önceki çalıştırmanın artıkları burada temizlenir (LLVM/Rust denemeleri GB'larca yer tutar).
+rm -rf /tmp/noxos-p5.* /tmp/noxos-p5-dest.*
 
 build_stage() {
     local name=$1
