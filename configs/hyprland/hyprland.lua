@@ -36,6 +36,7 @@ hl.env("QT_QPA_PLATFORM", "wayland")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("QS_ICON_THEME", "Papirus-Dark")
 
 -----------------------
 ---- GÖRÜNÜM (Material 3)

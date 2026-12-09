@@ -625,5 +625,13 @@ build_stage kitty kitty-0.48.2.tar.xz bash -ec '
     "$NOXOS_STAGE/usr/bin/kitty" --version
 '
 
+# Simge teması: Caelestia başlatıcısı ve uygulama simgeleri için (QS_ICON_THEME hyprland.lua içinde).
+build_stage papirus-icon-theme papirus-icon-theme-20260801.tar.gz bash -ec '
+    d="$NOXOS_STAGE/usr/share/icons"
+    install -d "$d"
+    cp -a Papirus Papirus-Dark "$d/"
+    test -f "$d/Papirus-Dark/index.theme"
+'
+
 touch "$state/group3.done"
 printf 'Faz 7 grup 3 (Hyprland, Quickshell, Caelestia) kuruldu.\n'

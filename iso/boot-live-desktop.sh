@@ -1,20 +1,26 @@
 #!/bin/bash
-# Canlı masaüstü ISO'sunu QEMU'da açar, belirli aralıklarla ekran görüntüsü (PNG) ve seri günlük kaydeder.
-# Kullanım: boot-live-desktop.sh ISO ÇIKTI_DİZİNİ [bios|uefi] [SANİYE] [AralıkSn]
-# Ortam: NOXOS_QEMU_ACCEL (varsayılan kvm yoksa tcg), NOXOS_QEMU_MEM (MB, varsayılan 4096)
+# Canlı masaüstü ISO'sunu QEMU'da açar; zaman çizelgesine göre ekran görüntüsü (PNG), tuş ve metin gönderir.
+# Kullanım: boot-live-desktop.sh ISO ÇIKTI_DİZİNİ [bios|uefi] [TOPLAM_SANİYE]
+# Ortam:
+#   NOXOS_TIMELINE  "30:shot,50:key:meta_l-ret,70:type:echo ok,75:key:ret,90:shot" (varsayılan: 30 sn'de bir görüntü)
+#   NOXOS_QEMU_ACCEL (kvm yoksa tcg), NOXOS_QEMU_MEM (MB, varsayılan 4096)
 set -euo pipefail
 export LC_ALL=C
 
 die() { printf '[HATA] %s\n' "$*" >&2; exit 1; }
 
-[[ $# -ge 2 ]] || die 'Kullanım: boot-live-desktop.sh ISO ÇIKTI_DİZİNİ [bios|uefi] [SANİYE] [ARALIK]'
+[[ $# -ge 2 ]] || die 'Kullanım: boot-live-desktop.sh ISO ÇIKTI_DİZİNİ [bios|uefi] [TOPLAM_SANİYE]'
 iso=$(realpath -e -- "$1")
 out=$(realpath -m -- "$2")
 mode=${3:-bios}
 total=${4:-180}
-every=${5:-30}
 [[ $mode == bios || $mode == uefi ]] || die 'Kip bios veya uefi olmalı.'
 mkdir -p -- "$out"
+
+timeline=${NOXOS_TIMELINE:-}
+if [[ -z $timeline ]]; then
+    for ((s = 30; s <= total; s += 30)); do timeline+="${timeline:+,}$s:shot"; done
+fi
 
 accel=${NOXOS_QEMU_ACCEL:-}
 if [[ -z $accel ]]; then
@@ -35,6 +41,7 @@ fi
 sock=$out/qmp.sock
 rm -f -- "$sock" "$out"/shot-*.png
 : > "$out/serial.log"
+: > "$out/serial2.log"
 qemu-system-x86_64 -machine "q35,accel=$accel" -cpu "$cpu" -smp 4 -m "${NOXOS_QEMU_MEM:-4096}" \
     -device virtio-vga -display none -serial "file:$out/serial.log" -serial "file:$out/serial2.log" \
     -qmp "unix:$sock,server,nowait" -nic user,model=virtio-net-pci -no-reboot \
@@ -42,12 +49,11 @@ qemu-system-x86_64 -machine "q35,accel=$accel" -cpu "$cpu" -smp 4 -m "${NOXOS_QE
 qemu=$!
 trap 'kill "$qemu" 2>/dev/null || true' EXIT
 
-shot() {
-    python3 - "$sock" "$1" <<'PY'
+python3 - "$sock" "$out" "$total" "$timeline" <<'PY'
 import json, socket, sys, time
-sock_path, target = sys.argv[1:3]
+sock_path, out, total, timeline = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 s = socket.socket(socket.AF_UNIX)
-for _ in range(50):
+for _ in range(100):
     try:
         s.connect(sock_path)
         break
@@ -55,6 +61,7 @@ for _ in range(50):
         time.sleep(0.2)
 f = s.makefile("rw")
 f.readline()
+
 def call(cmd, **args):
     f.write(json.dumps({"execute": cmd, "arguments": args}) + "\n")
     f.flush()
@@ -62,18 +69,39 @@ def call(cmd, **args):
         line = json.loads(f.readline())
         if "return" in line or "error" in line:
             return line
-call("qmp_capabilities")
-print(call("screendump", filename=target, format="png"))
-PY
-}
 
-elapsed=0
-while (( elapsed < total )) && kill -0 "$qemu" 2>/dev/null; do
-    sleep "$every"
-    elapsed=$((elapsed + every))
-    shot "$out/shot-$(printf '%04d' "$elapsed").png" >/dev/null 2>&1 || true
-    printf '%ss: %s\n' "$elapsed" "$(ls "$out"/shot-*.png 2>/dev/null | tail -1)"
-done
+call("qmp_capabilities")
+SPECIAL = {" ": "spc", "-": "minus", ".": "dot", "/": "slash", "_": "shift-minus", "=": "equal", ":": "shift-semicolon",
+           "\n": "ret", ">": "shift-dot", "<": "shift-comma", "|": "shift-backslash", "'": "apostrophe", "\"": "shift-apostrophe"}
+
+def key(spec):
+    call("human-monitor-command", **{"command-line": "sendkey " + spec})
+
+start = time.time()
+events = []
+for item in timeline.split(","):
+    at, kind, *rest = item.split(":", 2)
+    events.append((int(at), kind, rest[0] if rest else ""))
+for at, kind, arg in sorted(events):
+    delay = start + at - time.time()
+    if delay > 0:
+        time.sleep(delay)
+    if kind == "shot":
+        target = f"{out}/shot-{at:04d}.png"
+        r = call("screendump", filename=target, format="png")
+        print(f"{at}s shot -> {target} {'' if 'return' in r else r}", flush=True)
+    elif kind == "key":
+        key(arg)
+        print(f"{at}s key {arg}", flush=True)
+    elif kind == "type":
+        for ch in arg:
+            key(SPECIAL.get(ch, ch))
+            time.sleep(0.08)
+        print(f"{at}s type {arg!r}", flush=True)
+rest = start + total - time.time()
+if rest > 0:
+    time.sleep(rest)
+PY
 kill "$qemu" 2>/dev/null || true
 wait "$qemu" 2>/dev/null || true
 printf 'Seri günlük: %s (%s satır)\n' "$out/serial.log" "$(wc -l < "$out/serial.log")"
