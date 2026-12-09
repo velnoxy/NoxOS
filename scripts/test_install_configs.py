@@ -50,8 +50,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "etc/skel/.config/starship.toml").is_file())
             self.assertTrue((root / "etc/skel/.config/kitty/kitty.conf").is_file())
             self.assertTrue((root / "etc/skel/.config/kitty/colors.conf").is_file())
-            self.assertTrue((root / "etc/skel/.config/hypr/hyprland.conf").is_file())
-            self.assertTrue((root / "etc/skel/.config/hypr/colors.conf").is_file())
+            self.assertTrue((root / "etc/skel/.config/hypr/hyprland.lua").is_file())
             self.assertTrue((root / "etc/skel/.config/matugen/config.toml").is_file())
             self.assertTrue((root / "etc/NetworkManager/conf.d/wifi-backend.conf").is_file())
 
@@ -124,7 +123,7 @@ class InstallConfigsTests(unittest.TestCase):
             result = self.run_script(tmp, "--profile", "plasma", "--nvidia", "--live")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-            self.assertFalse((root / "etc/skel/.config/hypr/hyprland.conf").exists())
+            self.assertFalse((root / "etc/skel/.config/hypr/hyprland.lua").exists())
             self.assertFalse((root / "etc/caelestia/caelestia-env.sh").exists())
             self.assertFalse((root / "etc/xdg/autostart/noxos-welcome.desktop").exists())
             self.assertTrue((root / "etc/xdg/xdg-desktop-portal/kde-portals.conf").is_file())

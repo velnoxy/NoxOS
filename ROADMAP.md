@@ -257,12 +257,12 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
   * [x] `Freetype` (Faz 5'te kuruldu).
   * [x] `Fontconfig` 2.18.4, `harfbuzz` 15.2.0, **Material Symbols Rounded**, **JetBrains Mono Nerd Font**, **Inter**, **Noto Sans**, **Space Grotesk**.
   * [x] Çekirdek: `amdgpu`, `radeon`, `i915`, `xe`, `nouveau`, `bochs`, `qxl`, `vmwgfx` modül olarak; `linux-firmware` GPU alt kümesi (radeon, xe, NVIDIA GSP) eklendi.
-* [ ] **Qt6 Ekosistemi (Ortak Motor):**
-  * [ ] `qt6-base`, `qt6-declarative` (QML), `qt6-wayland`, `qt6-svg`, `qt6-shadertools`.
+* [x] **Qt6 Ekosistemi (Ortak Motor):** Qt 6.12.1; KDE'nin de isteyeceği özelliklerle derlendi (D-Bus, ICU, SQLite, OpenSSL, Vulkan, XCB, Wayland). Kanıt: Y, BIOS+UEFI, `qt` kontrolü (ekransız QML uygulaması).
+  * [x] `qt6-base`, `qt6-declarative` (QML), `qt6-wayland`, `qt6-svg`, `qt6-shadertools`, `qt6-imageformats`; ICU 79.1, libjpeg-turbo, libwebp, libtiff, lcms2, `libxkbcommon` 1.13.3.
 * [ ] **Birincil Ortam — Hyprland + Caelestia Shell:**
-  * [ ] `Hyprland` + `hyprutils` + `aquamarine` + `hyprlang` + `hyprcursor`.
-  * [ ] **Quickshell:** C++ & Qt6/QML tabanlı fluid masaüstü motoru.
-  * [ ] **Caelestia Shell (`caelestia-shell`):** Bütünleşik hap bar, morphing kontrol merkezi, ses/ışık kaydırıcıları, hava durumu, medya çalar.
+  * [x] `Hyprland` 0.57.2 + `hyprutils`, `aquamarine`, `hyprlang`, `hyprcursor`, `hyprgraphics`, `hyprwire`, `hyprland-protocols`, `hyprwayland-scanner`. Hyprland 0.57 yalnızca Lua yapılandırması okur: `configs/hyprland/hyprland.lua` yazıldı (eski `hyprland.conf` kaldırıldı). GCC 15 libstdc++ için iki kaynak yaması (`ranges::starts_with`, `string::subview`). Kanıt: Y, `desktop` kontrolü (ikili ve sürüm); açılış testi ISO'da.
+  * [x] **Quickshell:** C++ & Qt6/QML tabanlı fluid masaüstü motoru (ana dalın 9b0f339b sürümü: Caelestia'nın sabitlediği eski commit Qt 6.12'nin moc denetimiyle derlenmiyor). Kanıt: Y, `desktop` kontrolü.
+  * [x] **Caelestia Shell (`caelestia-shell`) 2.5.0** derlendi ve QML modülleri (`Caelestia`, `M3Shapes`) yüklendi; `caelestia-cli` 1.1.3 (Pillow, materialyoucolor saf Python), `libqalculate`, `aubio`, `libcava`, `lm-sensors`, `ddcutil`. Bütünleşik hap bar, morphing kontrol merkezi, ses/ışık kaydırıcıları, hava durumu, medya çalar. **Görsel doğrulama ISO'da (açık).**
   * [ ] **Matugen:** Duvar kağıdından anlık Material 3 renk paleti üreten Rust aracı.
   * [ ] **SWWW:** GPU destekli pürüzsüz dalgalı duvar kağıdı motoru.
   * [ ] **Caelestia Ekosistemi:** `playerctl`, `socat`, `jq`, `cliphist` (Super+V), duvar kağıdı değiştirici (Super+W), güç menüsü (Super+X), scratchpad (Super+S).
@@ -511,3 +511,12 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
   * RPM bootstrap: `python-markupsafe` aşaması LFS `markupsafe` paketine yeniden adlandırıldı; rpm `unshare` eklentisi chroot'ta (`/` bağlama noktası değil) `%sysusers` betiğinde başarısız olduğu için `rpm -U --justdb` çağrısına `--noplugins` eklendi.
   * CPU taraması: Mesa'nın BLAKE3 ve AMD addrlib AVX2 kodu ile `bindgen`/`cbindgen`'in `memchr`/`aho_corasick` kodu çalışma zamanında işlemci denetimi yapar; izin listesine eklendi.
   * Kullanıcı kararı: KDE Plasma ilk sürümden ertelendi, ilk hedef açılan live ISO (Bölüm 3).
+- **9 Aralık 2026.** Faz 7 grup 2 ve 3 derlendi: Qt 6.12.1 ve masaüstü yığını (Hyprland 0.57.2, Quickshell, Caelestia 2.5.0, `caelestia-cli`, kitty 0.48.2, `libqalculate`, `aubio`, `libcava`, fontlar). RPM veritabanında 314 paket; VM'de 23 kontrol BIOS ve UEFI'de geçti (`qt`, `desktop` yeni). Sorunlar ve çözümler:
+  * `qtbase` derlemesi bitti, son doğrulama kütüphane yolunu bulamadı: bir saatlik derleme atılmadan aşama elle tamamlandı; doğrulama `LD_LIBRARY_PATH` ile düzeltildi.
+  * Pango 1.90 Pango 2.0 geliştirme serisidir (`pango2.pc`): kararlı 1.56.4 (glib 2.84 uyumlu) kullanıldı; `fcfreetype.h` zorunlu eklendi.
+  * `librsvg` 2.63 `cargo-c` ister: Rust aşaması eklendi. `giflib` belgeleri için ImageMagick gerekir: yalnızca kütüphane kuruldu.
+  * Hyprland 0.57 `hyprwire` ister; GCC 15.2 libstdc++ `std::ranges::starts_with` ve `std::string::subview` sunmaz: iki satır yamalandı (tüm projedeki hatalar `ninja -k 0` ile önceden toplandı).
+  * Quickshell'in sabitlenen commit'i Qt 6.12 `moc` denetiminde derlenmedi: ana dal kullanıldı. Caelestia derlemesi git deposu bekler: sürüm ve revizyon açıkça verildi. `m3shapes` ve Caelestia eklentileri `$ORIGIN` RPATH ister (kütüphaneler aynı modül dizininde).
+  * kitty 0.49+ gölgelendiriciler için Slang derleyicisi ister: son Slang'sız sürüm 0.48.2 kullanıldı; `simde`, `xxhash`, Symbols Nerd Font eklendi.
+  * `aubio` kaynağındaki eski `waflib` Python 3.12+'da çalışmaz: silinip güncel waf kullanıldı.
+  * CPU taraması: Qt (`qsimd`), libjpeg-turbo (`jsimd`), xxHash, Rust crate'leri (zune-jpeg, simdutf8, memchr), kitty ve `kitten` (Go) çalışma zamanında işlemci denetimi yapar; izin listesine eklendi.

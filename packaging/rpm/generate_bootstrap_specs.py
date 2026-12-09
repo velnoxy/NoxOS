@@ -39,6 +39,10 @@ RENAMES = {
     "pam-config": "noxos-pam-config",
     "libdrm-update": "libdrm",
     "python-markupsafe": "markupsafe",
+    "libxkbcommon-update": "libxkbcommon",
+    "lua55": "lua",
+    "python-pillow": "pillow",
+    "python-materialyoucolor": "materialyoucolor",
 }
 
 VERSION_OVERRIDES = {

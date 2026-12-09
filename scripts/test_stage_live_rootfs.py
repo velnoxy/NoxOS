@@ -84,7 +84,7 @@ class StageLiveRootfsTests(unittest.TestCase):
             self.assertEqual(os.readlink(live_root / "etc/os-release"), "../usr/lib/os-release")
             self.assertIn("LANG=tr_TR.UTF-8", (live_root / "etc/locale.conf").read_text(encoding="utf-8"))
             self.assertIn("mode=live", (live_root / "etc/noxos/session-mode").read_text(encoding="utf-8"))
-            self.assertTrue((live_root / "etc/skel/.config/hypr/hyprland.conf").is_file())
+            self.assertTrue((live_root / "etc/skel/.config/hypr/hyprland.lua").is_file())
 
 
 if __name__ == "__main__":

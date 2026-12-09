@@ -74,7 +74,7 @@ meson_build() {
     cd nox-build
     meson setup .. --prefix=/usr --sysconfdir=/etc --localstatedir=/var --buildtype=release \
         --wrap-mode=nodownload "$@"
-    ninja
+    ninja -j"$(mem_jobs)"
     DESTDIR="$NOXOS_STAGE" ninja install
 }
 cmake_build() {
@@ -82,7 +82,7 @@ cmake_build() {
     cd nox-build
     cmake .. -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_SKIP_INSTALL_RPATH=ON "$@"
-    ninja
+    ninja -j"$(mem_jobs)"
     DESTDIR="$NOXOS_STAGE" ninja install
 }
 pip_install() {
@@ -302,3 +302,328 @@ build_stage material-symbols-rounded-fonts - bash -ec '
 
 touch "$state/group1.done"
 printf 'Faz 7 grup 1 (Wayland, X, Mesa, Xwayland, fontlar) kuruldu.\n'
+
+
+# =====================================================================================
+# Faz 7, grup 2: Qt6 (Quickshell, Caelestia ve ileride KDE için ortak motor)
+# =====================================================================================
+
+# Qt6 ve masaüstü bileşenlerinin ihtiyaç duyduğu kütüphaneler.
+build_stage nasm nasm-3.02.tar.xz bash -ec '
+    ./configure --prefix=/usr
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+# Hyprland xkbcommon >= 1.11 ister, Qt xcb eklentisi xkbcommon-x11 ister; Faz 5 sürümü ikisini de sağlamıyor.
+# RPM kaydında paket adı libxkbcommon.
+build_stage libxkbcommon-update libxkbcommon-1.13.3.tar.gz meson_build -Denable-docs=false \
+    -Denable-wayland=false -Denable-x11=true -Denable-xkbregistry=true -Denable-tools=true
+build_stage libjpeg-turbo libjpeg-turbo-3.2.1.tar.gz cmake_build -DENABLE_STATIC=FALSE \
+    -DCMAKE_INSTALL_DEFAULT_LIBDIR=lib -DWITH_JAVA=FALSE -DREQUIRE_SIMD=ON
+build_stage libwebp libwebp-1.6.0.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static --enable-libwebpmux --enable-libwebpdemux \
+        --enable-libwebpdecoder --enable-libwebpextras --disable-gl --disable-sdl --disable-gif
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage libtiff tiff-4.7.2.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static --disable-docs --without-x
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage lcms2 lcms2-2.20.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage icu icu4c-79.1-sources.tgz bash -ec '
+    cd source
+    ./configure --prefix=/usr --disable-static --disable-samples --disable-tests
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage cli11 CLI11-2.7.2.tar.gz cmake_build -DCLI11_BUILD_TESTS=OFF -DCLI11_BUILD_EXAMPLES=OFF \
+    -DCLI11_BUILD_DOCS=OFF
+
+# Qt6 çekirdeği. Dizin düzeni BLFS ile aynı (ikililer /usr/lib/qt6/bin). KDE'nin de isteyeceği özellikler
+# açık: D-Bus, ICU, SQLite, OpenSSL, Vulkan, XCB ve Wayland; CUPS, GTK, MySQL, PostgreSQL kapalı.
+# qtbase dışındaki modüller aynı tarifle derlenir (qt_module).
+build_stage qt6-base qtbase-everywhere-src-6.12.1.tar.xz bash -ec '
+    jobs=$(mem_jobs)
+    echo "Qt6 paralel iş: $jobs"
+    mkdir nox-build
+    cd nox-build
+    cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_SKIP_INSTALL_RPATH=ON \
+        -DINSTALL_BINDIR=lib/qt6/bin -DINSTALL_DOCDIR=share/doc/qt6 -DINSTALL_ARCHDATADIR=lib/qt6 \
+        -DINSTALL_DATADIR=share/qt6 -DINSTALL_INCLUDEDIR=include/qt6 -DINSTALL_MKSPECSDIR=lib/qt6/mkspecs \
+        -DINSTALL_EXAMPLESDIR=share/doc/qt6/examples -DINSTALL_DESCRIPTIONSDIR=lib/qt6/modules \
+        -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DBUILD_WITH_PCH=OFF \
+        -DFEATURE_dbus=ON -DFEATURE_icu=ON -DFEATURE_glib=ON -DFEATURE_openssl_linked=ON \
+        -DFEATURE_sql_sqlite=ON -DFEATURE_system_sqlite=ON -DFEATURE_sql_mysql=OFF -DFEATURE_sql_psql=OFF \
+        -DFEATURE_sql_odbc=OFF -DFEATURE_cups=OFF -DFEATURE_gtk3=OFF \
+        -DFEATURE_system_harfbuzz=ON -DFEATURE_system_freetype=ON -DFEATURE_system_pcre2=ON \
+        -DFEATURE_system_png=ON -DFEATURE_system_jpeg=ON -DFEATURE_system_zlib=ON -DFEATURE_system_sqlite=ON \
+        -DFEATURE_xcb=ON -DFEATURE_xkbcommon=ON -DFEATURE_libinput=ON -DFEATURE_mtdev=ON -DFEATURE_vulkan=ON \
+        -DFEATURE_eglfs=ON -DFEATURE_kms=ON -DFEATURE_fontconfig=ON \
+        -DFEATURE_journald=ON -DFEATURE_accessibility=ON
+    ninja -j"$jobs"
+    DESTDIR="$NOXOS_STAGE" ninja install
+    LD_LIBRARY_PATH="$NOXOS_STAGE/usr/lib" "$NOXOS_STAGE/usr/lib/qt6/bin/qmake6" -v
+'
+qt_module() {
+    mkdir nox-build
+    cd nox-build
+    cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_SKIP_INSTALL_RPATH=ON \
+        -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DBUILD_WITH_PCH=OFF "$@"
+    ninja -j"$(mem_jobs)"
+    DESTDIR="$NOXOS_STAGE" ninja install
+}
+export -f qt_module
+build_stage qt6-shadertools qtshadertools-everywhere-src-6.12.1.tar.xz qt_module
+build_stage qt6-declarative qtdeclarative-everywhere-src-6.12.1.tar.xz qt_module
+build_stage qt6-svg qtsvg-everywhere-src-6.12.1.tar.xz qt_module
+build_stage qt6-wayland qtwayland-everywhere-src-6.12.1.tar.xz qt_module
+build_stage qt6-imageformats qtimageformats-everywhere-src-6.12.1.tar.xz qt_module
+
+touch "$state/group2.done"
+printf 'Faz 7 grup 2 (Qt6) kuruldu.\n'
+
+
+# =====================================================================================
+# Faz 7, grup 3: Hyprland, Quickshell ve Caelestia kabuğu
+# =====================================================================================
+
+# --- 3a: Hyprland kütüphaneleri ve Hyprland ---------------------------------------
+
+build_stage fribidi fribidi-1.0.18.tar.xz meson_build -Ddocs=false -Dtests=false -Dbin=false
+build_stage cairo cairo-1.18.6.tar.xz meson_build -Dtests=disabled -Dxcb=enabled -Dxlib=enabled \
+    -Dfontconfig=enabled -Dfreetype=enabled -Dpng=enabled -Dzlib=enabled -Dglib=enabled \
+    -Dspectre=disabled -Dsymbol-lookup=disabled -Dgtk2-utils=disabled -Dlzo=disabled -Dgtk_doc=false
+# pangocairo FreeType işlevlerini doğrudan çağırır ama meson betiği -lfreetype eklemez (--no-undefined).
+build_stage pango pango-1.56.4.tar.xz bash -ec '
+    export LDFLAGS=-lfreetype
+    meson_build -Dc_args="-I/usr/include/freetype2 -include fontconfig/fontconfig.h -include fontconfig/fcfreetype.h" -Dintrospection=disabled -Ddocumentation=false -Dbuild-testsuite=false \
+        -Dbuild-examples=false -Dlibthai=disabled -Dsysprof=disabled -Dxft=disabled
+'
+build_stage libzip libzip-1.12.1.tar.xz cmake_build -DENABLE_COMMONCRYPTO=OFF -DENABLE_GNUTLS=OFF \
+    -DENABLE_MBEDTLS=OFF -DENABLE_OPENSSL=ON -DENABLE_BZIP2=ON -DENABLE_LZMA=ON -DENABLE_ZSTD=ON \
+    -DBUILD_TOOLS=ON -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOC=OFF
+build_stage tomlplusplus tomlplusplus-3.5.1.tar.gz meson_build -Dbuild_tests=false -Dbuild_examples=false
+build_stage giflib giflib-5.2.2.tar.gz bash -ec '
+    make PREFIX=/usr libgif.so
+    d="$NOXOS_STAGE/usr"
+    install -Dm0755 libgif.so "$d/lib/libgif.so.7.2.0"
+    ln -sf libgif.so.7.2.0 "$d/lib/libgif.so.7"
+    ln -sf libgif.so.7.2.0 "$d/lib/libgif.so"
+    install -Dm0644 gif_lib.h "$d/include/gif_lib.h"
+'
+# cargo-c: librsvg 2.63 C kütüphanesini cargo-cbuild ile üretir. Bağımlı crate kaynakları Cargo.lock ile
+# crates.io üzerinden indirilir.
+build_stage cargo-c cargo-c-0.10.28+cargo-0.101.0.crate bash -ec '
+    export CARGO_HOME="$PWD/.cargo-home"
+    cargo build --release --locked
+    for b in cargo-capi cargo-cbuild cargo-cinstall cargo-ctest; do
+        install -Dm0755 "target/release/$b" "$NOXOS_STAGE/usr/bin/$b"
+    done
+    "$NOXOS_STAGE/usr/bin/cargo-cbuild" --version
+'
+# librsvg: Rust ile yazılmıştır; bağımlı crate kaynakları Cargo.lock ile crates.io üzerinden indirilir.
+build_stage librsvg librsvg-2.63.4.tar.xz bash -ec '
+    export CARGO_HOME="$PWD/.cargo-home"
+    meson_build -Dintrospection=disabled -Dvala=disabled -Ddocs=disabled -Dtests=false \
+        -Dpixbuf=enabled -Dpixbuf-loader=enabled -Davif=disabled
+'
+gdk-pixbuf-query-loaders --update-cache || true
+
+# Lua 5.5: Hyprland yapılandırması Lua ister; sistemdeki 5.4 ve LuaJIT'le çakışmaması için başlıklar
+# /usr/include/lua5.5, kütüphane liblua5.5.so, ikili lua5.5, pkg-config adı lua5.5 olarak kurulur.
+build_stage lua55 lua-5.5.1.tar.gz bash -ec '
+    make linux MYCFLAGS=-fPIC
+    cd src
+    gcc -shared -o liblua5.5.so.5.5.1 -Wl,-soname,liblua5.5.so.5.5 $(ls *.o | grep -v -E "^(lua|luac)\.o$") -lm -ldl
+    cd ..
+    d="$NOXOS_STAGE/usr"
+    install -d "$d/bin" "$d/lib/pkgconfig" "$d/include/lua5.5" "$d/share/man/man1"
+    install -m0755 src/lua "$d/bin/lua5.5"
+    install -m0755 src/luac "$d/bin/luac5.5"
+    install -m0755 src/liblua5.5.so.5.5.1 "$d/lib/"
+    ln -sf liblua5.5.so.5.5.1 "$d/lib/liblua5.5.so.5.5"
+    ln -sf liblua5.5.so.5.5.1 "$d/lib/liblua5.5.so"
+    install -m0644 src/lua.h src/luaconf.h src/lualib.h src/lauxlib.h src/lua.hpp "$d/include/lua5.5/"
+    cat > "$d/lib/pkgconfig/lua5.5.pc" <<PC
+prefix=/usr
+libdir=\${prefix}/lib
+includedir=\${prefix}/include/lua5.5
+
+Name: Lua
+Description: Lua 5.5
+Version: 5.5.1
+Libs: -L\${libdir} -llua5.5
+Libs.private: -lm -ldl
+Cflags: -I\${includedir}
+PC
+    "$d/bin/lua5.5" -v
+'
+build_stage abseil-cpp abseil-cpp-20260817.0.tar.gz cmake_build -DABSL_PROPAGATE_CXX_STD=ON \
+    -DABSL_BUILD_TESTING=OFF -DBUILD_SHARED_LIBS=ON -DCMAKE_CXX_STANDARD=20
+build_stage re2 re2-2026-12-08.tar.gz cmake_build -DBUILD_SHARED_LIBS=ON -DRE2_BUILD_TESTING=OFF \
+    -DCMAKE_CXX_STANDARD=20
+build_stage muparser muparser-2.3.5.tar.gz cmake_build -DENABLE_SAMPLES=OFF -DENABLE_OPENMP=OFF \
+    -DBUILD_SHARED_LIBS=ON
+build_stage libei libei-1.6.0.tar.gz meson_build -Dtests=disabled -Dliboeffis=disabled
+build_stage libogg libogg-1.3.6.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage libvorbis libvorbis-1.3.7.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+# libcanberra yalnızca Hyprland bağımlılığı için: ses arka uçları ve arayüz kitaplıkları kapalı.
+build_stage libcanberra libcanberra-0.30.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static --disable-oss --disable-alsa --disable-pulse \
+        --disable-gstreamer --disable-gtk --disable-gtk3 --disable-tdb --disable-lynx --disable-udev
+    make
+    make DESTDIR="$NOXOS_STAGE" docdir=/usr/share/doc/libcanberra install
+'
+build_stage pugixml pugixml-1.15.tar.gz cmake_build -DBUILD_SHARED_LIBS=ON
+build_stage hyprwayland-scanner hyprwayland-scanner-0.4.6.tar.gz cmake_build
+build_stage hyprutils hyprutils-0.14.5.tar.gz cmake_build
+build_stage hyprlang hyprlang-0.6.8.tar.gz cmake_build
+build_stage hyprland-protocols hyprland-protocols-0.8.0.tar.gz cmake_build
+build_stage hyprgraphics hyprgraphics-0.8.0.tar.gz cmake_build
+build_stage hyprcursor hyprcursor-0.1.14.tar.gz cmake_build
+build_stage aquamarine aquamarine-0.16.0.tar.gz cmake_build
+build_stage hyprwire hyprwire-0.3.1.tar.gz cmake_build
+# Hyprland: glaze (yalnızca başlık) FetchContent yerine yerel arşivden; hyprpm (git gerekir) kapalı.
+build_stage hyprland hyprland-0.57.2.tar.gz bash -ec '
+    # GCC 15.2 libstdc++ std::ranges::starts_with (C++23) sunmaz; ilk n öğeyi alıp karşılaştırmak eşdeğeridir.
+    sed -i "s#std::ranges::starts_with(str_view, prefixes)#std::ranges::equal(str_view | std::views::take(prefixes.size()), prefixes)#" src/helpers/MiscFunctions.cpp
+    grep -q "std::ranges::equal(str_view" src/helpers/MiscFunctions.cpp
+    # std::string::subview (C++26) bu libstdc++ sürümünde yok; string_view::substr eşdeğeridir.
+    sed -i "s#request.subview(i, 2)#std::string_view{request}.substr(i, 2)#" src/ipc/s1/S1.cpp
+    ! grep -rq "request.subview" src
+    ! grep -rq "std::ranges::starts_with" src
+    mkdir nox-glaze
+    tar -xf /sources/blfs/glaze-7.2.0.tar.gz -C nox-glaze --strip-components=1
+    cmake_build -DNO_HYPRPM=ON -DBUILD_TESTING=OFF -DFETCHCONTENT_SOURCE_DIR_GLAZE="$PWD/nox-glaze" \
+        -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+    "$NOXOS_STAGE/usr/bin/Hyprland" --version | head -2
+'
+
+# --- 3b: Quickshell ve Caelestia -------------------------------------------------
+
+build_stage fftw fftw-3.3.10.tar.gz bash -ec '
+    ./configure --prefix=/usr --enable-shared --disable-static --enable-threads --enable-sse2
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage iniparser iniparser-4.3.2.tar.gz cmake_build -DBUILD_SHARED_LIBS=ON -DBUILD_EXAMPLES=OFF -DBUILD_DOCS=OFF
+build_stage libcava libcava-1.0.0.tar.gz meson_build
+build_stage lm-sensors lm-sensors-3.6.2.tar.gz bash -ec '
+    make PREFIX=/usr BUILD_STATIC_LIB=0 MANDIR=/usr/share/man ETCDIR=/etc
+    make PREFIX=/usr BUILD_STATIC_LIB=0 MANDIR=/usr/share/man ETCDIR=/etc DESTDIR="$NOXOS_STAGE" install
+'
+build_stage ddcutil ddcutil-3.0.2.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static --enable-usb=no --enable-x11=no
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage libqalculate libqalculate-5.13.2.tar.gz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+# aubio: waf 2019 sürümü Python 3.12+ ile çalışmaz (imp modülü kalktı); güncel waf ile değiştirilir.
+build_stage aubio aubio-0.4.9.tar.bz2 bash -ec '
+    rm -rf waflib .waf-* .waf3-*
+    # Derleme betikleri python komutunu çağırır; yalnızca bu aşama için geçici bağlantı.
+    mkdir nox-bin
+    ln -s /usr/bin/python3 nox-bin/python
+    export PATH="$PWD/nox-bin:$PATH"
+    install -m0755 /sources/blfs/waf-2.1.5 ./waf
+    python3 ./waf configure --prefix=/usr --libdir=/usr/lib --enable-fftw3 --enable-double --disable-tests \
+        --disable-examples --disable-docs
+    python3 ./waf build
+    python3 ./waf install --destdir="$NOXOS_STAGE"
+'
+build_stage quickshell quickshell-9b0f339b.tar.gz cmake_build -DCRASH_HANDLER=OFF -DUSE_JEMALLOC=OFF \
+    -DDISTRIBUTOR=NoxOS -DBUILD_TESTING=OFF -DNO_PCH=ON
+# m3shapes kurulum yolunu önek altında göreli (usr/lib/qt6/qml) verdiği için önek / olur.
+# Eklenti kendi kütüphanesini aynı dizinde arar: RPATH $ORIGIN gerekir (cmake_build varsayılanı RPATH atlar).
+build_stage m3shapes m3shapes-32ad9ce3.tar.gz cmake_build -DCMAKE_INSTALL_PREFIX=/ \
+    -DCMAKE_SKIP_INSTALL_RPATH=OFF -DCMAKE_INSTALL_RPATH='$ORIGIN'
+# pybind11: Pillow derlemesi python modülünü ister; PyPI paketi scikit-build-core gerektirdiği için
+# depodaki python dizini ve başlıklar doğrudan site-packages altına kopyalanır.
+build_stage pybind11 pybind11-3.1.0.tar.gz bash -ec '
+    d="$NOXOS_STAGE/usr/lib/python3.13/site-packages/pybind11"
+    install -d "$d"
+    cp -a pybind11/*.py pybind11/py.typed "$d/"
+    cp -a include "$d/include"
+    # Depodaki _version.py sürümü başlıktan okur; wheel paketindeki gibi sabit sürüm yazılır.
+    printf "from __future__ import annotations\n\n__version__ = \"3.1.0\"\nversion_info = (3, 1, 0)\n" > "$d/_version.py"
+    python3 -c "import sys; sys.path.insert(0, sys.argv[1]); import pybind11; print(pybind11.__version__)" "$NOXOS_STAGE/usr/lib/python3.13/site-packages"
+'
+build_stage python-pillow pillow-13.0.0.tar.gz pip_install
+build_stage python-materialyoucolor materialyoucolor-3.1.0.tar.gz bash -ec '
+    MYCP_PURE_PYTHON=1 pip_install
+'
+# caelestia-cli: saf Python paketi; hatch-vcs yerine doğrudan kurulur.
+build_stage caelestia-cli caelestia-cli-1.1.3.tar.gz bash -ec '
+    d="$NOXOS_STAGE/usr"
+    install -d "$d/lib/python3.13/site-packages" "$d/bin" "$d/share/fish/vendor_completions.d"
+    cp -a src/caelestia "$d/lib/python3.13/site-packages/"
+    printf "#!/usr/bin/python3\nimport sys\nfrom caelestia import main\nsys.exit(main())\n" > "$d/bin/caelestia"
+    chmod 0755 "$d/bin/caelestia"
+    install -m0644 completions/caelestia.fish "$d/share/fish/vendor_completions.d/"
+'
+# Kaynak git deposu değil: sürüm ve revizyon (v2.5.0 etiketinin commit sürümü) açıkça verilir.
+build_stage caelestia-shell caelestia-shell-2.5.0.tar.gz cmake_build \
+    -DVERSION=2.5.0 -DGIT_REVISION=d999d4878ee4cec134168e60d913714566a8cfa6 \
+    -DCMAKE_SKIP_INSTALL_RPATH=OFF -DCMAKE_INSTALL_RPATH='$ORIGIN:$ORIGIN/lib:$ORIGIN/../lib' \
+    -DINSTALL_QSCONFDIR=/etc/xdg/quickshell/caelestia
+build_stage wl-clipboard wl-clipboard-2.3.0.tar.gz meson_build
+build_stage libnotify libnotify-0.8.9.tar.xz meson_build -Dtests=false -Dintrospection=disabled \
+    -Dman=false -Dgtk_doc=false -Ddocbook_docs=disabled
+build_stage rubik-fonts - bash -ec '
+    install -Dm0644 /sources/blfs/rubik-variable-e337a5f6.ttf "$NOXOS_STAGE/usr/share/fonts/rubik/Rubik-Variable.ttf"
+'
+build_stage cascadia-code-nerd-font - bash -ec '
+    mkdir x
+    tar -xf /sources/blfs/CascadiaCode-nerd-3.5.1.tar.xz -C x
+    install -d "$NOXOS_STAGE/usr/share/fonts/cascadia-nerd"
+    install -m0644 x/CaskaydiaCoveNerdFont-*.ttf "$NOXOS_STAGE/usr/share/fonts/cascadia-nerd/"
+'
+# simde: yalnızca başlık; kitty SIMD hızlandırmalı dize işlemlerini çalışma zamanında işlemci denetimiyle seçer.
+build_stage simde simde-0.8.2.tar.gz bash -ec '
+    install -d "$NOXOS_STAGE/usr/include"
+    cp -a simde "$NOXOS_STAGE/usr/include/simde"
+    test -f "$NOXOS_STAGE/usr/include/simde/x86/avx2.h"
+'
+# kitty kurulum betiği Symbols Nerd Font yazı tipini fc-list ile arar.
+build_stage symbols-nerd-font - bash -ec '
+    mkdir x
+    tar -xf /sources/blfs/NerdFontsSymbolsOnly-3.5.1.tar.xz -C x
+    install -d "$NOXOS_STAGE/usr/share/fonts/symbols-nerd"
+    install -m0644 x/SymbolsNerdFont-Regular.ttf x/SymbolsNerdFontMono-Regular.ttf "$NOXOS_STAGE/usr/share/fonts/symbols-nerd/"
+'
+build_stage xxhash xxhash-0.8.4.tar.gz bash -ec '
+    make PREFIX=/usr -j"$(mem_jobs)"
+    make PREFIX=/usr DESTDIR="$NOXOS_STAGE" install
+    rm -f "$NOXOS_STAGE/usr/lib/libxxhash.a"
+'
+# kitty: sürüm tarball'ı Go modüllerini içerir (vendor); kittens Go ile derlenir. 0.49 ve sonrası gölgelendiriciler
+# için slangc (Slang derleyicisi) ister; 0.48.2 son Slang'sız sürümdür.
+build_stage kitty kitty-0.48.2.tar.xz bash -ec '
+    export GOCACHE=/tmp/kitty-go-cache GOPATH=/tmp/kitty-gopath GOFLAGS=-buildvcs=false
+    python3 setup.py linux-package --update-check-interval=0 --libdir-name=lib
+    rm -rf /tmp/kitty-go-cache /tmp/kitty-gopath
+    install -d "$NOXOS_STAGE/usr"
+    cp -a linux-package/. "$NOXOS_STAGE/usr/"
+    "$NOXOS_STAGE/usr/bin/kitty" --version
+'
+
+touch "$state/group3.done"
+printf 'Faz 7 grup 3 (Hyprland, Quickshell, Caelestia) kuruldu.\n'

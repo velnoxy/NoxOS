@@ -567,6 +567,57 @@ PY
     echo "$out" | grep -q '^GBM ' || { echo "GBM_FAILED"; return 1; }
 }
 
+# Faz 7 grup 2: Qt6. Ekransız (offscreen) bir QML uygulaması Caelestia'nın kullandığı modülleri yükler.
+chk_qt() {
+    q=/usr/lib/qt6
+    for f in $q/bin/qml $q/bin/qsb $q/plugins/platforms/libqwayland.so $q/plugins/platforms/libqxcb.so \
+        $q/plugins/platforms/libqoffscreen.so $q/plugins/imageformats/libqsvg.so $q/plugins/imageformats/libqwebp.so; do
+        [ -e "$f" ] || { echo "QT_MISSING: $f"; return 1; }
+    done
+    t=/tmp/qt
+    mkdir -p "$t"
+    cat > "$t/t.qml" <<'QML'
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Shapes
+import QtQuick.Effects
+import QtQuick.Templates as T
+Item {
+    width: 100; height: 100
+    Shape { ShapePath { strokeColor: "red"; PathLine { x: 10; y: 10 } } }
+    Component.onCompleted: { console.log("qml-ok " + Qt.platform.os + " " + Qt.version); Qt.quit() }
+}
+QML
+    out=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 60 $q/bin/qml "$t/t.qml" 2>&1) || { echo "QML_RUN_FAILED: $out"; return 1; }
+    echo "$out" | grep -q 'qml-ok linux' || { echo "QML_OUTPUT: $out"; return 1; }
+    echo "QT_$(echo "$out" | grep qml-ok)"
+}
+
+# Faz 7 grup 3: Hyprland, Quickshell, Caelestia ve terminal bileşenleri kurulu ve yüklenebilir.
+chk_desktop() {
+    for b in Hyprland hyprctl quickshell qs kitty caelestia wl-copy wl-paste notify-send sensors ddcutil qalc; do
+        command -v "$b" >/dev/null 2>&1 || { echo "DESKTOP_MISSING: $b"; return 1; }
+    done
+    Hyprland --version 2>&1 | grep -q '0\.57' || { echo "HYPRLAND_VERSION: $(Hyprland --version 2>&1 | head -2)"; return 1; }
+    quickshell --version >/tmp/qs.log 2>&1 || { echo "QUICKSHELL_BROKEN"; head -5 /tmp/qs.log; return 1; }
+    kitty --version >/dev/null 2>&1 || { echo "KITTY_BROKEN"; return 1; }
+    python3 -c 'import caelestia, materialyoucolor, PIL; print("py-ok")' >/tmp/py.log 2>&1 || { echo "CAELESTIA_PYTHON"; cat /tmp/py.log; return 1; }
+    for f in /etc/xdg/quickshell/caelestia/shell.qml /usr/lib/qt6/qml/Caelestia /usr/lib/qt6/qml/M3Shapes \
+        /usr/lib/libcava.so /usr/share/fonts/rubik /usr/share/fonts/cascadia-nerd; do
+        [ -e "$f" ] || { echo "DESKTOP_MISSING_FILE: $f"; return 1; }
+    done
+    mkdir -p /tmp/qt
+    cat > /tmp/qt/m3.qml <<'QML'
+import QtQuick
+import M3Shapes
+import Caelestia
+Item { Component.onCompleted: { console.log("qml-caelestia-ok"); Qt.quit() } }
+QML
+    out=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 60 /usr/lib/qt6/bin/qml /tmp/qt/m3.qml 2>&1) || { echo "QML_CAELESTIA_FAILED: $out"; return 1; }
+    echo "$out" | grep -q qml-caelestia-ok || { echo "QML_CAELESTIA_OUTPUT: $out"; return 1; }
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -605,6 +656,8 @@ run_check nox chk_nox
 run_check toolchain chk_toolchain
 run_check podman chk_podman
 run_check graphics chk_graphics
+run_check qt chk_qt
+run_check desktop chk_desktop
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
