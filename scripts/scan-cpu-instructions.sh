@@ -13,6 +13,8 @@
 # Rust (rustc, cargo, std, netavark) ve Go (go araçları, podman) çalışma zamanları CPU özelliklerini denetler:
 # rustc ve go VM testinde taban işlemcide program derleyip çalıştırdı. libLLVM komut seçimini işlemciye göre yapar.
 # passt.avx2, pasta'nın yalnızca AVX2'li işlemcide seçtiği ayrı ikilidir; llvm-exegesis bilerek komut ölçer.
+# Mesa: AVX yalnızca BLAKE3 (_blake3_hash_many_avx2/avx512, cpuid ile seçilir; gölgelendirici önbelleği) ve
+# AMD addrlib *_AVX2 şablonlarında; bindgen/cbindgen: memchr ve aho_corasick çalışma zamanı denetimi.
 set -euo pipefail
 export LC_ALL=C
 
@@ -22,7 +24,7 @@ out=${2:-/dev/stdout}
 command -v objdump >/dev/null || { echo "[HATA] objdump gerekli." >&2; exit 2; }
 
 # İşlemci denetimi arkasında çalışma zamanı seçimi yapan, bilinen kütüphaneler.
-allow='(/(ld-linux-x86-64\.so|libc\.so|libm\.so|libmvec\.so|libpthread|libcrypto\.so|libz\.so|libzstd\.so|liblzma\.so|libxxhash\.so|libcrypt\.so|libgcc_s\.so|libstdc\+\+\.so|libssl\.so|libbz2\.so|libgcrypt\.so|libsodium\.so|libcap\.so|libseccomp\.so|libpcre2-[0-9]+\.so|libgmp\.so|libffi\.so|libunistring\.so|libreadline\.so|libisl\.so|libmpfr\.so|libmpc\.so|libitm\.so)|/spa-0\.2/(audioconvert|audiomixer|filter-graph)/|/usr/bin/spa-resample$|/usr/bin/(cksum|wc|gzip|zstd)$|/usr/s?bin/(ldconfig|sln)$|/usr/s?bin/grub-|/usr/lib/go/|/usr/lib/(libLLVM\.so|librustc_driver-|rustlib/)|/usr/bin/(cargo|cargo-fmt|clippy-driver|rustfmt|podman|passt\.avx2|llvm-exegesis)$|/usr/libexec/podman/)'
+allow='(/(ld-linux-x86-64\.so|libc\.so|libm\.so|libmvec\.so|libpthread|libcrypto\.so|libz\.so|libzstd\.so|liblzma\.so|libxxhash\.so|libcrypt\.so|libgcc_s\.so|libstdc\+\+\.so|libssl\.so|libbz2\.so|libgcrypt\.so|libsodium\.so|libcap\.so|libseccomp\.so|libpcre2-[0-9]+\.so|libgmp\.so|libffi\.so|libunistring\.so|libreadline\.so|libisl\.so|libmpfr\.so|libmpc\.so|libitm\.so)|/spa-0\.2/(audioconvert|audiomixer|filter-graph)/|/usr/bin/spa-resample$|/usr/bin/(cksum|wc|gzip|zstd)$|/usr/s?bin/(ldconfig|sln)$|/usr/s?bin/grub-|/usr/lib/go/|/usr/lib/(libLLVM\.so|librustc_driver-|rustlib/)|/usr/bin/(cargo|cargo-fmt|clippy-driver|rustfmt|podman|passt\.avx2|llvm-exegesis)$|/usr/libexec/podman/|/usr/lib/(libgallium-[0-9.]+\.so|libvulkan_[a-z_]+\.so|libEGL_mesa\.so|libGLX_mesa\.so|gbm/dri_gbm\.so)|/usr/bin/(bindgen|cbindgen)$)'
 
 scan_one() {
     f=$1

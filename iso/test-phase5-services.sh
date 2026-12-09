@@ -494,6 +494,79 @@ chk_podman() {
     distrobox version >/dev/null 2>&1 || { echo "DISTROBOX_BROKEN"; return 1; }
 }
 
+# Faz 7 grup 1: GPU olmadan grafik yığını. Mesa yazılımsal sürücüleri (llvmpipe, lavapipe) üzerinden
+# OpenGL ES bağlamı ve Vulkan aygıtı açılır, GBM DRM aygıtında oluşturulur; libinput, fontlar, Xwayland.
+chk_graphics() {
+    for b in wayland-scanner Xwayland libinput fc-list glslangValidator bindgen; do
+        command -v "$b" >/dev/null 2>&1 || { echo "MISSING_$b"; return 1; }
+    done
+    Xwayland -version >/tmp/xw.log 2>&1 || grep -q "X.Org" /tmp/xw.log || { echo "XWAYLAND_BROKEN"; tail -3 /tmp/xw.log; return 1; }
+    fams=$(fc-list : family)
+    for f in "Inter" "Noto Sans" "JetBrainsMono Nerd Font" "Space Grotesk" "Material Symbols Rounded"; do
+        echo "$fams" | grep -qF "$f" || { echo "FONT_MISSING: $f"; return 1; }
+    done
+    libinput list-devices 2>/tmp/li.log | grep -qi keyboard || { echo "LIBINPUT_NO_KEYBOARD"; tail -3 /tmp/li.log; return 1; }
+    out=$(python3 - <<'PY' 2>&1
+import ctypes as C, os
+egl = C.CDLL("libEGL.so.1")
+egl.eglGetPlatformDisplay.restype = C.c_void_p
+egl.eglGetPlatformDisplay.argtypes = [C.c_uint, C.c_void_p, C.c_void_p]
+dpy = egl.eglGetPlatformDisplay(0x31DD, None, None)  # EGL_PLATFORM_SURFACELESS_MESA
+major, minor = C.c_int(), C.c_int()
+egl.eglInitialize.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p]
+assert dpy and egl.eglInitialize(dpy, C.byref(major), C.byref(minor)), "EGL_INIT"
+egl.eglQueryString.restype = C.c_char_p
+egl.eglQueryString.argtypes = [C.c_void_p, C.c_int]
+vendor = egl.eglQueryString(dpy, 0x3053).decode()
+assert egl.eglBindAPI(0x30A0), "EGL_BIND"  # EGL_OPENGL_ES_API
+attrs = (C.c_int * 3)(0x3098, 2, 0x3038)  # EGL_CONTEXT_CLIENT_VERSION 2
+egl.eglCreateContext.restype = C.c_void_p
+egl.eglCreateContext.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p]
+ctx = egl.eglCreateContext(dpy, None, None, attrs)
+egl.eglMakeCurrent.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p]
+assert ctx and egl.eglMakeCurrent(dpy, None, None, ctx), "EGL_CONTEXT"
+gles = C.CDLL("libGLESv2.so.2")
+gles.glGetString.restype = C.c_char_p
+renderer = gles.glGetString(0x1F01).decode()
+print("GL", vendor, "|", renderer)
+
+vk = C.CDLL("libvulkan.so.1")
+class Info(C.Structure):
+    _fields_ = [("sType", C.c_int), ("pNext", C.c_void_p), ("flags", C.c_uint), ("app", C.c_void_p),
+                ("nl", C.c_uint), ("l", C.c_void_p), ("ne", C.c_uint), ("e", C.c_void_p)]
+inst = C.c_void_p()
+assert vk.vkCreateInstance(C.byref(Info(1)), None, C.byref(inst)) == 0, "VK_INSTANCE"
+vk.vkEnumeratePhysicalDevices.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p]
+n = C.c_uint()
+vk.vkEnumeratePhysicalDevices(inst, C.byref(n), None)
+devs = (C.c_void_p * n.value)()
+vk.vkEnumeratePhysicalDevices(inst, C.byref(n), devs)
+vk.vkGetPhysicalDeviceProperties.argtypes = [C.c_void_p, C.c_void_p]
+names = []
+for d in devs:
+    props = C.create_string_buffer(1024)
+    vk.vkGetPhysicalDeviceProperties(d, props)
+    names.append(props.raw[20:276].split(b"\0")[0].decode())  # VkPhysicalDeviceProperties.deviceName
+print("VK", n.value, "|", ", ".join(names))
+
+if os.path.exists("/dev/dri/card0"):
+    gbm = C.CDLL("libgbm.so.1")
+    gbm.gbm_create_device.restype = C.c_void_p
+    gbm.gbm_device_get_backend_name.restype = C.c_char_p
+    gbm.gbm_device_get_backend_name.argtypes = [C.c_void_p]
+    dev = gbm.gbm_create_device(os.open("/dev/dri/card0", os.O_RDWR))
+    assert dev, "GBM_DEVICE"
+    print("GBM", gbm.gbm_device_get_backend_name(dev).decode())
+else:
+    print("NODRI /dev/dri/card0 yok")
+PY
+) || { echo "GRAPHICS_API_FAILED: $out"; return 1; }
+    echo "$out" | sed 's/^/GRAPHICS_/'
+    echo "$out" | grep -q '^GL .*llvmpipe' || { echo "GL_NOT_LLVMPIPE"; return 1; }
+    echo "$out" | grep -q '^VK [1-9].*llvmpipe' || { echo "VK_NO_LAVAPIPE"; return 1; }
+    echo "$out" | grep -q '^GBM ' || { echo "GBM_FAILED"; return 1; }
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -531,6 +604,7 @@ run_check dnftx chk_dnftx
 run_check nox chk_nox
 run_check toolchain chk_toolchain
 run_check podman chk_podman
+run_check graphics chk_graphics
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"

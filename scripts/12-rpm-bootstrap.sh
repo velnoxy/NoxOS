@@ -49,7 +49,8 @@ for spec in "\$w"/*.spec; do
     fi
 done
 [[ -d /var/lib/rpm ]] || rpm --initdb
-rpm -U --justdb --nodeps --noscripts --notriggers --replacepkgs --oldpackage "\$top"/RPMS/*/*.rpm
+# unshare eklentisi chroot içinde (/ bağlama noktası değil) mount yayılımını değiştiremez; --justdb ile gerekmez.
+rpm -U --justdb --nodeps --noscripts --notriggers --noplugins --replacepkgs --oldpackage "\$top"/RPMS/*/*.rpm
 printf 'Kayıtlı paket sayısı: %s\n' "\$(rpm -qa | wc -l)"
 rpm -qf /usr/bin/bash /usr/lib/libc.so.6 /usr/bin/dnf5
 rpm -q --whatprovides 'libc.so.6()(64bit)'
