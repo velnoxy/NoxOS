@@ -237,11 +237,18 @@ build_stage libdrm-update libdrm-2.4.134.tar.xz bash -ec '
 build_stage linux-firmware-gpu linux-firmware-20261124.tar.xz bash -ec '
     fw="$NOXOS_STAGE/usr/lib/firmware"
     mkdir -p "$fw"
+    # WHENCE "Link:" girdileri (ör. nvidia/ad107 -> ad102, ad102/gsp/gsp-570.144.bin -> ga102) arşivde yoktur;
+    # copy-firmware.sh bunları üretir. Ham dizin kopyası RTX 40 (Ada) için GSP imajını eksik bırakır ve
+    # nouveau ekranı hiç açamaz (gerçek donanım testi, Lenovo 82XV).
+    tmp=$(mktemp -d)
+    ./copy-firmware.sh "$tmp" >/dev/null
     for item in radeon xe nvidia; do
-        [ -d "$item" ]
-        cp -a --parents "$item" "$fw"/
+        [ -d "$tmp/$item" ]
+        (cd "$tmp" && cp -a --parents "$item" "$fw"/)
     done
+    rm -rf "$tmp"
     find "$fw" -xtype l -print -delete
+    test -e "$fw/nvidia/ad107/gsp/gsp-570.144.bin"
 '
 
 # Mesa: AMD (radeonsi, r600, radv), Intel (iris, crocus, anv, hasvk), NVIDIA (nouveau, nvk), sanal
@@ -635,3 +642,65 @@ build_stage papirus-icon-theme papirus-icon-theme-20260801.tar.gz bash -ec '
 
 touch "$state/group3.done"
 printf 'Faz 7 grup 3 (Hyprland, Quickshell, Caelestia) kuruldu.\n'
+
+
+# =====================================================================================
+# Faz 7, grup 4: Helium (Chromium tabanlı hazır ikili) çalışma zamanı kütüphaneleri
+# =====================================================================================
+
+build_stage nspr nspr-4.41.tar.gz bash -ec '
+    cd nspr
+    ./configure --prefix=/usr --with-mozilla --with-pthreads --enable-64bit
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+    rm -f "$NOXOS_STAGE"/usr/bin/{compile-et.pl,prerr.properties}
+'
+# NSS: serbest (freebl) AVX2/SSE ek varyantları kapalı; sistem zlib ve SQLite kullanılır. Tek iş parçacığı:
+# NSS Makefile zinciri paralel derlemede kararsızdır.
+build_stage nss nss-3.135.tar.gz bash -ec '
+    cd nss
+    make -j1 BUILD_OPT=1 USE_64=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz \
+        NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 NSS_DISABLE_GTESTS=1 NSS_DISABLE_AVX2=1
+    cd ../dist
+    d="$NOXOS_STAGE/usr"
+    install -d "$d/lib/pkgconfig" "$d/include/nss" "$d/bin"
+    install -m0755 Linux*/lib/*.so "$d/lib/"
+    install -m0644 Linux*/lib/*.chk "$d/lib/"
+    cp -RL public/nss/* private/nss/* "$d/include/nss/"
+    chmod 0644 "$d"/include/nss/*
+    install -m0755 Linux*/bin/certutil Linux*/bin/pk12util "$d/bin/"
+    for f in Linux*/bin/nss-config ../nss/config/nss-config; do [ -f "$f" ] && install -m0755 "$f" "$d/bin/" || true; done
+    # nss.pc bu sürümde dist altında üretilmiyor; elle yazılır (Chromium/Helium çalışma zamanı için gerekmez,
+    # ama pkg-config ile kullanan paketler için).
+    printf "%s\n" "prefix=/usr" "libdir=\${prefix}/lib" "includedir=\${prefix}/include/nss" "" \
+        "Name: NSS" "Description: Network Security Services" "Version: 3.135" "Requires: nspr >= 4.41" \
+        "Libs: -L\${libdir} -lssl3 -lsmime3 -lnss3 -lnssutil3" "Cflags: -I\${includedir}" \
+        > "$d/lib/pkgconfig/nss.pc"
+'
+# at-spi2-core 2.5x ve sonrası ATK ve atk-bridge de içerir (libatk-1.0, libatk-bridge-2.0, libatspi).
+build_stage at-spi2-core at-spi2-core-2.62.2.tar.xz meson_build -Dintrospection=disabled -Ddocs=false
+# CUPS: yalnızca istemci kütüphanesi ve başlıklar (Chromium/Helium libcups ister); yazdırma sunucusu sonra.
+build_stage cups cups-2.4.21-source.tar.gz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libdir=/usr/lib --with-rcdir=/tmp/cups-rc \
+        --disable-gnutls --disable-avahi --disable-dbus --disable-systemd --disable-libusb
+    make -C cups -j"$(mem_jobs)"
+    make -C cups BUILDROOT="$NOXOS_STAGE" install-headers install-libs
+    install -Dm0755 cups-config "$NOXOS_STAGE/usr/bin/cups-config"
+'
+
+# Helium: Chromium tabanlı hazır ikili (imputnet/helium-linux). Kaynaktan derleme saatler sürer; ikili /usr/lib/helium
+# altına kurulur, /usr/bin/helium sarmalayıcıya bağlanır. Kum havuzu (sandbox) için chrome-sandbox yok: kullanıcı
+# ad alanları (user namespaces) kullanılır. Sürüm ve sha256 manifestte sabit; GPG imzası (351601AD01D6378E) açık.
+build_stage helium helium-0.22.7.1-x86_64_linux.tar.xz bash -ec '
+    d="$NOXOS_STAGE/usr/lib/helium"
+    install -d "$d" "$NOXOS_STAGE/usr/bin" "$NOXOS_STAGE/usr/share/applications" "$NOXOS_STAGE/usr/share/pixmaps"
+    cp -a . "$d/"
+    ln -s ../lib/helium/helium-wrapper "$NOXOS_STAGE/usr/bin/helium"
+    install -m0644 helium.desktop "$NOXOS_STAGE/usr/share/applications/helium.desktop"
+    install -m0644 product_logo_256.png "$NOXOS_STAGE/usr/share/pixmaps/helium.png"
+    rm -f "$d/helium.desktop" "$d/chromedriver"
+    "$d/helium" --version
+'
+
+touch "$state/group4.done"
+printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'

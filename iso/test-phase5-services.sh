@@ -618,6 +618,14 @@ QML
     echo "$out" | grep -q qml-caelestia-ok || { echo "QML_CAELESTIA_OUTPUT: $out"; return 1; }
 }
 
+# Faz 7 grup 4: Helium (Chromium) taban işlemcide (QEMU TCG) başsız açılıp sayfa oluşturabilmeli.
+chk_helium() {
+    command -v helium >/dev/null 2>&1 || { echo "HELIUM_MISSING"; return 1; }
+    helium --version 2>&1 | grep -q Helium || { echo "HELIUM_VERSION: $(helium --version 2>&1 | head -2)"; return 1; }
+    out=$(timeout 240 helium --headless=new --no-sandbox --disable-gpu --user-data-dir=/tmp/helium-test         --dump-dom 'data:text/html,<p id=a>helium-ok</p>' 2>&1) || { echo "HELIUM_HEADLESS_FAILED: $(echo "$out" | tail -5)"; return 1; }
+    echo "$out" | grep -q helium-ok || { echo "HELIUM_DOM: $(echo "$out" | tail -5)"; return 1; }
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -658,6 +666,7 @@ run_check podman chk_podman
 run_check graphics chk_graphics
 run_check qt chk_qt
 run_check desktop chk_desktop
+run_check helium chk_helium
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
