@@ -702,5 +702,9 @@ build_stage helium helium-0.22.7.1-x86_64_linux.tar.xz bash -ec '
     "$d/helium" --version
 '
 
+# Hyprland arayüz araçları (hyprland-guiutils: izin/uyarı diyalogları; hyprtoolkit'e dayanır).
+build_stage hyprtoolkit hyprtoolkit-0.8.0.tar.gz cmake_build
+build_stage hyprland-guiutils hyprland-guiutils-0.2.2.tar.gz cmake_build
+
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
