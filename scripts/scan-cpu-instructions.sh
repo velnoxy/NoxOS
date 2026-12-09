@@ -18,6 +18,8 @@
 # (base64_*_avx2, utf8_*_256 işlemci denetimiyle seçilir) ve kitten (Go çalışma zamanı) aynı biçimde güvenlidir.
 # Helium (Chromium: Skia, V8, libyuv, dav1d çalışma zamanı işlemci denetimiyle SIMD seçer): VM testinde (QEMU taban
 # işlemci, qemu64) başsız açılıp sayfa oluşturdu (chk_helium). NSS freebl AVX2'yi NSS_DISABLE_AVX2 ile kapalı derlenir.
+# ffmpeg (libav*, libsw*) ve libass SIMD yollarını çalışma zamanında av_get_cpu_flags/ass_has_ ile seçer; mpv VM testinde
+# (QEMU taban işlemci) lavfi test kaynağını çözüp oynattı (chk_apps).
 # Mesa: AVX yalnızca BLAKE3 (_blake3_hash_many_avx2/avx512, cpuid ile seçilir; gölgelendirici önbelleği) ve
 # AMD addrlib *_AVX2 şablonlarında; bindgen/cbindgen: memchr ve aho_corasick çalışma zamanı denetimi.
 set -euo pipefail
@@ -29,7 +31,7 @@ out=${2:-/dev/stdout}
 command -v objdump >/dev/null || { echo "[HATA] objdump gerekli." >&2; exit 2; }
 
 # İşlemci denetimi arkasında çalışma zamanı seçimi yapan, bilinen kütüphaneler.
-allow='(/(ld-linux-x86-64\.so|libc\.so|libm\.so|libmvec\.so|libpthread|libcrypto\.so|libz\.so|libzstd\.so|liblzma\.so|libxxhash\.so|libcrypt\.so|libgcc_s\.so|libstdc\+\+\.so|libssl\.so|libbz2\.so|libgcrypt\.so|libsodium\.so|libcap\.so|libseccomp\.so|libpcre2-[0-9]+\.so|libgmp\.so|libffi\.so|libunistring\.so|libreadline\.so|libisl\.so|libmpfr\.so|libmpc\.so|libitm\.so)|/spa-0\.2/(audioconvert|audiomixer|filter-graph)/|/usr/bin/spa-resample$|/usr/bin/(cksum|wc|gzip|zstd)$|/usr/s?bin/(ldconfig|sln)$|/usr/s?bin/grub-|/usr/lib/go/|/usr/lib/(libLLVM\.so|librustc_driver-|rustlib/)|/usr/bin/(cargo|cargo-fmt|clippy-driver|rustfmt|podman|passt\.avx2|llvm-exegesis)$|/usr/libexec/podman/|/usr/lib/(libgallium-[0-9.]+\.so|libvulkan_[a-z_]+\.so|libEGL_mesa\.so|libGLX_mesa\.so|gbm/dri_gbm\.so)|/usr/bin/(bindgen|cbindgen|cargo-capi|cargo-cbuild|cargo-cinstall|cargo-ctest|rsvg-convert|xxhsum|kitten)$|/usr/lib/(libQt6Core|libQt6Gui)\.so|/usr/lib/(libjpeg|libturbojpeg)\.so|/usr/lib/librsvg-2\.so|/usr/lib/kitty/kitty/fast_data_types\.so|/usr/lib/helium/(helium|helium_crashpad_handler)|/usr/lib/libfreebl.*\.so|/usr/lib/libnss.*\.so)'
+allow='(/(ld-linux-x86-64\.so|libc\.so|libm\.so|libmvec\.so|libpthread|libcrypto\.so|libz\.so|libzstd\.so|liblzma\.so|libxxhash\.so|libcrypt\.so|libgcc_s\.so|libstdc\+\+\.so|libssl\.so|libbz2\.so|libgcrypt\.so|libsodium\.so|libcap\.so|libseccomp\.so|libpcre2-[0-9]+\.so|libgmp\.so|libffi\.so|libunistring\.so|libreadline\.so|libisl\.so|libmpfr\.so|libmpc\.so|libitm\.so)|/spa-0\.2/(audioconvert|audiomixer|filter-graph)/|/usr/bin/spa-resample$|/usr/bin/(cksum|wc|gzip|zstd)$|/usr/s?bin/(ldconfig|sln)$|/usr/s?bin/grub-|/usr/lib/go/|/usr/lib/(libLLVM\.so|librustc_driver-|rustlib/)|/usr/bin/(cargo|cargo-fmt|clippy-driver|rustfmt|podman|passt\.avx2|llvm-exegesis)$|/usr/libexec/podman/|/usr/lib/(libgallium-[0-9.]+\.so|libvulkan_[a-z_]+\.so|libEGL_mesa\.so|libGLX_mesa\.so|gbm/dri_gbm\.so)|/usr/bin/(bindgen|cbindgen|cargo-capi|cargo-cbuild|cargo-cinstall|cargo-ctest|rsvg-convert|xxhsum|kitten)$|/usr/lib/(libQt6Core|libQt6Gui)\.so|/usr/lib/(libjpeg|libturbojpeg)\.so|/usr/lib/librsvg-2\.so|/usr/lib/kitty/kitty/fast_data_types\.so|/usr/lib/helium/(helium|helium_crashpad_handler)|/usr/lib/libfreebl.*\.so|/usr/lib/libnss.*\.so|/usr/lib/(libass|libavcodec|libavfilter|libavutil|libswresample|libswscale)\.so[.0-9]*)'
 
 scan_one() {
     f=$1

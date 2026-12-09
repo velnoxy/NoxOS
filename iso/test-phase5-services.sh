@@ -626,6 +626,19 @@ chk_helium() {
     echo "$out" | grep -q helium-ok || { echo "HELIUM_DOM: $(echo "$out" | tail -5)"; return 1; }
 }
 
+# Faz 7 grup 4: Thunar, mpv ve Hyprland arayüz araçları kurulu ve yüklenebilir.
+chk_apps() {
+    for b in thunar mpv hyprland-dialog helium; do
+        command -v "$b" >/dev/null 2>&1 || { echo "APPS_MISSING: $b"; return 1; }
+    done
+    mpv --version 2>&1 | grep -q 'mpv v0\.4' || { echo "MPV_VERSION: $(mpv --version 2>&1 | head -1)"; return 1; }
+    ffmpeg -version >/dev/null 2>&1 || { echo "FFMPEG_BROKEN"; return 1; }
+    out=$(timeout 60 mpv --no-config --vo=null --ao=null --length=1 --no-terminal 'av://lavfi:testsrc=d=1:s=64x64:r=5' 2>&1)         || { echo "MPV_PLAYBACK_FAILED: $(echo "$out" | tail -4)"; return 1; }
+    for f in /usr/share/applications/thunar.desktop /usr/share/applications/mpv.desktop; do
+        [ -e "$f" ] || { echo "APPS_MISSING_FILE: $f"; return 1; }
+    done
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -667,6 +680,7 @@ run_check graphics chk_graphics
 run_check qt chk_qt
 run_check desktop chk_desktop
 run_check helium chk_helium
+run_check apps chk_apps
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
