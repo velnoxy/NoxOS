@@ -44,6 +44,13 @@ for wait in 40 50 60; do
     echo "--- dmesg"
     dmesg | grep -i -E 'drm|virtio_gpu|segfault|oom' | tail -12
 done
+# Paket yönetimi (ağ gerekir): depo erişimi, imza ve nox arayüzü.
+echo "=== PAKET YONETIMI ==="
+ip -brief addr 2>&1 | head -5
+echo "--- dnf5 repo list"; timeout 120 dnf5 repo list 2>&1 | head -12
+echo "--- nox search noxos"; timeout 180 nox search noxos 2>&1 | head -12
+echo "--- nox list installed (ilk 5)"; timeout 120 nox list 2>&1 | head -5
+echo "=== PAKET YONETIMI BITTI ==="
 DBG
     chmod 0755 "$stage/usr/libexec/noxos-live-debug"
     cat > "$stage/etc/systemd/system/noxos-live-debug.service" <<'DBG'

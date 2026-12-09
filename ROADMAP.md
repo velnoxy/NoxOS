@@ -524,4 +524,6 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
   * Kökte `/etc/profile` yoktu: oturum açma kabukları `/etc/profile.d` betiklerini hiç çalıştırmıyordu. Standart `/etc/profile` eklendi.
   * Hyprland 0.57 yalnızca Lua okuyor: eski `hyprland.conf` kaldırıldı, `hyprland.lua` yazıldı (Caelestia küresel kısayolları, Türkçe Q klavye).
   * Simge teması yoktu (başlatıcıda damalı kareler): Papirus eklendi, Quickshell `QS_ICON_THEME` ile kullanır.
+  * Windows çıkışında 72 metin dosyası CRLF'liydi (`os-release`, `sudoers`, `nox` dahil; `nox` `env: python3` ile çalışmıyordu): `.gitattributes` artık her yerde LF zorlar.
+  * Paket yönetimi canlı ISO'da doğrulandı (Y): ağ DHCP ile gelir, `dnf5 repo list` üç NoxOS deposunu gösterir, depo meta verisi `depo.velnoxy.lol`'dan indirilir ve imza anahtarı (`74FE0D64…6E07540A`) içe aktarılır, `nox list` kurulu 300+ paketi listeler.
   * `NOXOS_LIVE_DEBUG=1` ikinci seri porta süreç ve Hyprland günlüğü yazar. Açık: `noxos-logo` simgesi, SDDM yerine getty otomatik girişi geçici, portal'lar, swww/matugen/cliphist, uygulamalar, F7-UPD.
