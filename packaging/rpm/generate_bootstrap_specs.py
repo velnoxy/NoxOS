@@ -5,6 +5,7 @@ Girdi: derleme kökü (ör. /mnt/noxos) altındaki
   sources/.final-system/<aşama>.files  (+ <aşama>.done)   LFS Bölüm 8
   sources/.phase5/files/<aşama>.files  (+ .phase5/<aşama>.done)
   sources/.phase6/files/<aşama>.files  (+ .phase6/<aşama>.done)
+  sources/.phase7/files/<aşama>.files  (+ .phase7/<aşama>.done)
 
 Aşamalar gerçek çalışma sırasına (.done değişiklik zamanı) göre dizilir; bir dosyanın sahibi
 onu en son kuran aşamadır. Yeniden derleme aşamaları asıl paketin adını alır (ör. systemd-pam ->
@@ -26,6 +27,7 @@ PHASES = (
     ("lfs", "sources/.final-system", "", ""),
     ("phase5", "sources/.phase5", "files", ""),
     ("phase6", "sources/.phase6", "files", ""),
+    ("phase7", "sources/.phase7", "files", ""),
 )
 
 # Yeniden derleme veya yapılandırma aşamaları -> paket adı.
@@ -35,6 +37,8 @@ RENAMES = {
     "glib-gir": "glib",
     "networkmanager-polkit": "networkmanager",
     "pam-config": "noxos-pam-config",
+    "libdrm-update": "libdrm",
+    "python-markupsafe": "markupsafe",
 }
 
 VERSION_OVERRIDES = {

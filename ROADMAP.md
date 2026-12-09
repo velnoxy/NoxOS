@@ -9,7 +9,7 @@ Bu dosya NoxOS'un hedef mimarisini, her işin gerçek durumunu ve kanıtını te
 **Uygulama & 32-Bit Uyumluluk:** **Flatpak** (`flathub` entegrasyonu ile Steam, Discord, Spotify, Wine)
 **Grafik Uygulama Mağazası:** **KDE Discover** (Kirigami / Qt6 tabanlı, Material 3 kart görünümü, Flathub + DNF birleşik desteği)
 **Birincil Masaüstü:** **Hyprland + Caelestia Shell** (Quickshell / Qt6 QML / Matugen M3 / SWWW / OSD / Scratchpad / Pano)
-**İkincil Masaüstü:** **KDE Plasma 6** (Qt6 ve KF6 ekosistemi)
+**İkincil Masaüstü:** **KDE Plasma 6** (Qt6 ve KF6 ekosistemi). İlk sürümden sonraya ertelendi (bkz. Bölüm 3).
 **Grafik Yığını:** Wayland Native (Mesa / Vulkan / PipeWire / WirePlumber)
 **Donanım & Firmware:** `linux-firmware` + CPU Mikrokod (Intel/AMD) + Hibrit NVIDIA sürücüleri
 **Init & Sistem Servisleri:** `systemd` (Logind, Udev, Timesyncd, Resolved, ZRAM Swap, Firewalld, CUPS)
@@ -46,7 +46,7 @@ Her iş **tek bir kimlik** taşır (`F5-04` gibi: faz + sıra). Eski kimlikler (
 | 4 Nihai temel sistem | Kısmi | 79/79 paket, `systemd 257.8` açıldı, RPMDB'ye kayıtlı (Y) | GCC tam test paketi (F4-04) |
 | 5 Servisler ve donanım | Kısmi | 13 VM kontrolü BIOS+UEFI (Y) | CUPS/SANE, NVIDIA, Secure Boot imzalama, mikrokod initramfs, CI |
 | 6 DNF5/RPM ve Flatpak | Kısmi | `rpm` 4.20.1 + Sequoia, `dnf5` imzalı depo, işlem testleri (eşzamanlı ve yarıda kesilen dahil), `nox`, RPMDB bootstrap (188 paket), Flatpak ve `bwrap`, LLVM/Rust/Go araç zinciri, `podman` + `distrobox`; depo `depo.velnoxy.lol`'de canlı; 20 VM kontrolü BIOS+UEFI (Y) | Flathub ağ testi (gerçek ağda), `aardvark-dns`, `nox deb2rpm` ve distrobox kutuları, CI |
-| 7 Grafik ve masaüstü | Açık | Yalnızca yapılandırma dosyaları | Tüm paket grafiği (Mesa, Qt6, Hyprland, Plasma ...) |
+| 7 Grafik ve masaüstü | Açık | Yapılandırma dosyaları; grup 1 (Wayland, X, Mesa, fontlar) derleniyor | Mesa, Qt6, Hyprland/Caelestia, uygulamalar, Discover (Plasma ertelendi) |
 | 8 Kurucu ve live ISO | Kısmi | Test ISO'su BIOS+UEFI'de `systemd`'ye açıldı (Y) | Calamares, kurucu işlem motoru, SDDM autologin, CI ISO |
 | 9 Doğrulama matrisi | Açık | - | Matrisin tamamı |
 
@@ -63,6 +63,15 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 - **Paket deposu:** `https://depo.velnoxy.lol/` (Cloudflare R2, kullanıcının `velnoxy.lol` alan adı). Paket ve depo meta verisi imzası zorunlu (`gpgcheck=1`, `repo_gpgcheck=1`).
 - **Ağır derlemeler yerelde** (WSL `NoxOS-LFS`); CI iş akışı hazır ama uçtan uca koşmadı.
 - **CPU tabanı:** dağıtılan her ikili `x86-64` taban işlemcide çalışmalı; `scripts/scan-cpu-instructions.sh` ve VM testi bunu denetler.
+- **Masaüstü kapsamı (8 Aralık 2026):**
+  * İlk sürümde tek masaüstü Hyprland + Caelestia.
+  * KDE Plasma 6 (KWin, Plasma Desktop, Dolphin, Kate, Konsole, Spectacle, `xdg-desktop-portal-kde`, `polkit-kde-agent`) sonraki sürüme ertelendi. Sebep: ~120–150 ek paket ve her Plasma/Frameworks güncellemesinde yeniden derleme, test ve imzalı yayın yükü.
+  * KDE Discover kalıyor; yalnızca onun istediği KF6 alt kümesi (Kirigami ve ~30–40 kütüphane) ile PackageKit derlenir.
+  * Qt6 ve Mesa, KDE'nin de isteyeceği özelliklerle derlenir; Plasma sonradan eklendiğinde temel yeniden derlenmez.
+- **ISO önceliği (8 Aralık 2026):**
+  * Hedef, en kısa sürede açılan ve test edilebilen bir live ISO. Paket yönetimi (`nox`, `dnf5`, Flatpak) bu ISO'da bulunur.
+  * Sıra: Faz 7 grup 1 (Wayland, Mesa) → Qt6 (Quickshell'in istediği modüller) → Hyprland + Quickshell + Caelestia ve temel araçlar (Kitty) → Faz 8 live ISO.
+  * Discover, güncelleme bileşeni (F7-UPD) ve uygulamaların çoğu ISO testinden sonra gelir; testte çıkan eksikler bu listeye eklenir.
 
 ## 4. Fazlar
 
@@ -136,7 +145,7 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 
 ### Faz 5: Init, Çekirdek, Donanım ve Sistem Servisleri
 
-`scripts/10-build-phase5.sh` Faz 5 paketlerini (71 aşama, bağımlılıklar ve yeniden derlemeler dahil) tek sırayla derler; `iso/test-phase5-services.sh` **20 kontrolü** BIOS ve UEFI'de çalıştırır (Faz 5: `base`, `dbus`, `glib`, `iwd`, `networkmanager`, `tools`, `audio`, `pam`, `polkit`, `storage`, `power`, `firewall`, `system`; Faz 6: `dnf`, `flatpak`, `rpmdb`, `dnftx`, `nox`, `toolchain`, `podman`). Sonuçlar konsol yerine ikinci seri porta (`ttyS1`) yazılır, hizmet başlatmaları `timeout 60` ile sınırlıdır. Kanıtların tümü yerel (Y); CI'da çalışmadı (F5-30).
+`scripts/10-build-phase5.sh` Faz 5 paketlerini (71 aşama, bağımlılıklar ve yeniden derlemeler dahil) tek sırayla derler; `iso/test-phase5-services.sh` **21 kontrolü** BIOS ve UEFI'de çalıştırır (Faz 5: `base`, `dbus`, `glib`, `iwd`, `networkmanager`, `tools`, `audio`, `pam`, `polkit`, `storage`, `power`, `firewall`, `system`; Faz 6: `dnf`, `flatpak`, `rpmdb`, `dnftx`, `nox`, `toolchain`, `podman`; Faz 7: `graphics`). Sonuçlar konsol yerine ikinci seri porta (`ttyS1`) yazılır, hizmet başlatmaları `timeout 60` ile sınırlıdır. Kanıtların tümü yerel (Y); CI'da çalışmadı (F5-30).
 
 **Sistem, kimlik ve yetki**
 * [x] **F5-01 systemd, logind, udev, journald** (LFS Bölüm 8, PAM'lı yeniden derlendi). Kanıt: Y, `base` ve `pam` kontrolleri.
@@ -238,15 +247,16 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 
 ### Faz 7: Grafik Altyapı, Caelestia Shell (Hyprland) ve KDE Plasma
 
-* [ ] **Gelişmiş Toolchain:**
-  * [x] `Python3`, `Meson`, `Ninja` ve `CMake` 4.0.3 kurulu.
-  * [ ] `LLVM` / `Clang`, `Rustc` + `Cargo` (Matugen, Quickshell bağımlılıkları, `rpm-sequoia` ve `zram-generator` için de gerekir).
-* [ ] **Temel Grafik Katmanı (Wayland):**
-  * [x] `libdrm`, `libevdev`, `libxkbcommon`, `xkeyboard-config` (Faz 5'te kuruldu).
-  * [ ] `Wayland`, `Wayland-Protocols`, `libinput`, `seatd`, `xwayland`, `pixman`.
-  * [ ] `Mesa` (OpenGL ve Vulkan - Radv, Anv, Zink, NVK).
+* [x] **Gelişmiş Toolchain:**
+  * [x] `Python3`, `Meson` 1.12.1 (LFS 1.8.3'ten güncellendi; fontconfig 2.18 ≥ 1.11 ister), `Ninja` ve `CMake` 4.0.3 kurulu.
+  * [x] `LLVM` / `Clang` 23.1.7, `Rustc` + `Cargo` 1.100.1 (Faz 6'da kuruldu); `bindgen` ve `cbindgen` Mesa NVK için eklendi.
+* [x] **Temel Grafik Katmanı (Wayland):** Kanıt: Y, BIOS+UEFI, `graphics` kontrolü.
+  * [x] `libdrm` 2.4.134 (Mesa ≥ 2.4.133 ister; Faz 7'de güncellendi), `libevdev`, `xkeyboard-config` (Faz 5). `libxkbcommon` Hyprland için ≥ 1.11 ister: Qt6 grubunda güncellenecek.
+  * [x] `Wayland` 1.26.0, `Wayland-Protocols` 1.50, `libinput` 1.32.0, `seatd` 0.9.3, `Xwayland` 24.1.15, `pixman` 0.46.4, 30'a yakın X kütüphanesi, `libdisplay-info`, `hwdata`.
+  * [x] `Mesa` 26.3.1: radeonsi, r600, iris, crocus, nouveau, zink, llvmpipe, virgl, svga; Vulkan radv, anv, hasvk, NVK, lavapipe, venus. `libglvnd`, `libepoxy`, Vulkan 1.4.363, SPIR-V araçları, `glslang`, `libva`. VM'de llvmpipe (OpenGL ES), lavapipe (Vulkan) ve GBM çalıştı. GPU'lu gerçek donanımda test açık.
   * [x] `Freetype` (Faz 5'te kuruldu).
-  * [ ] `Fontconfig`, **Material Symbols**, **JetBrains Mono Nerd Font**, **Inter**.
+  * [x] `Fontconfig` 2.18.4, `harfbuzz` 15.2.0, **Material Symbols Rounded**, **JetBrains Mono Nerd Font**, **Inter**, **Noto Sans**, **Space Grotesk**.
+  * [x] Çekirdek: `amdgpu`, `radeon`, `i915`, `xe`, `nouveau`, `bochs`, `qxl`, `vmwgfx` modül olarak; `linux-firmware` GPU alt kümesi (radeon, xe, NVIDIA GSP) eklendi.
 * [ ] **Qt6 Ekosistemi (Ortak Motor):**
   * [ ] `qt6-base`, `qt6-declarative` (QML), `qt6-wayland`, `qt6-svg`, `qt6-shadertools`.
 * [ ] **Birincil Ortam — Hyprland + Caelestia Shell:**
@@ -259,10 +269,18 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
   * [ ] **Terminal UX:** `Kitty` + `Starship` Material You Prompt + `Fastfetch` NoxOS ASCII + `eza` + `bat` + `zoxide`.
   * [ ] **Klasik Uygulamalar:** `Thunar`, `Yazi`, `Neovim`, `Grim` + `Slurp` + `Swappy`, `MPV`, `Hyprlock`, varsayılan tarayıcı olarak `Helium` (Firefox'un yerine; manifest ve `mimeapps.list` güncel, derleme tarifi açık).
   * [ ] `xdg-desktop-portal` + `xdg-desktop-portal-hyprland`.
+  * [ ] Polkit ajanı: `configs/hyprland/hyprland.conf` önce `polkit-kde-authentication-agent-1`'i deniyor; Plasma ertelendiği için doğrudan `hyprpolkitagent` kullanılsın.
+* [ ] **F7-UPD Masaüstü güncelleme bileşeni (Caelestia). İlk test ISO'sundan sonraya ertelendi (bkz. Bölüm 3, ISO önceliği).** Bugün güncelleme yalnızca komut satırında (`nox update`, `--all-backends` ile Flatpak ve AUR kutusu); çubukta gösterge, bildirim ve tek tıkla güncelleme yok. Tahmini iş: 1–2 gün, derleme gerektirmez.
+  * [ ] Arka plan denetimi: yetkisiz kullanıcı servisi + zamanlayıcı `dnf5 check-upgrade` ve `flatpak remote-ls --updates` sonucunu bir durum dosyasına yazar. Yetki istemez, yalnızca okur; ağ yokken sessizce atlar.
+  * [ ] Tek tıkla güncelleme: `pkexec nox update --all-backends`, ilerleme penceresi ve polkit kuralı. Yetki yalnızca kullanıcı "güncelle" dediğinde istenir.
+  * [ ] Offline güncelleme: çekirdek, `glibc`, `systemd` gibi kritik paketlerde dnf5 offline eklentisiyle "yeniden başlatınca uygula" (paketler çalışan sistemin dışında kurulur; K-11 yarım güncelleme riskini azaltır). Kanıt: VM'de yeniden başlatmalı test.
+  * [ ] Caelestia çubuk modülü: bekleyen güncelleme sayısı, yeni güncelleme bildirimi ve tıklama davranışı. Caelestia dosyalarını yamamak yerine ayrı QML bileşeni olarak eklensin (upstream güncellemeleriyle çakışmasın).
+  * [ ] Kabul: güncelleme yokken gösterge gizli; güncelleme varken sayı doğru; iptal edilen yetkide değişiklik yok; offline güncelleme sonrası sistem açılır ve sürüm yükselmiştir.
 * [ ] **Grafik Uygulama Mağazası:**
   * [ ] **KDE Discover (`plasma-discover`):** Kirigami Qt6 tabanlı, Material 3 kart stili, Flathub + DNF5 birleşik desteği.
-* [ ] **İkincil Ortam — KDE Plasma 6:**
-  * [ ] `KDE Frameworks 6 (KF6)` + `Plasma Desktop` (KWin, Dolphin, Kate, Konsole).
+  * [ ] Discover için KF6 alt kümesi (Kirigami ve bağımlılıkları), PackageKit ve DNF arka ucu.
+* [ ] **İkincil Ortam — KDE Plasma 6 (ilk sürümden sonraya ertelendi, bkz. Bölüm 3):**
+  * [ ] `KDE Frameworks 6 (KF6)` tamamı + `Plasma Desktop` (KWin, Dolphin, Kate, Konsole).
   * [ ] `xdg-desktop-portal-kde`.
 * [ ] **Giriş Yöneticisi (Display Manager):**
   * [ ] `SDDM` (Wayland modunda, Caelestia / Material You temalı).
@@ -271,9 +289,9 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 * [ ] **Caelestia sözleşmesi:** Sabitlenen kaynak sürümündeki QML yolları/CLI çağrıları ile Hyprland sözdizimi doğrulansın; eksik launcher/pano/güç menüsü bağımlılıkları tariflere eklensin.
 * [ ] **Tema ve terminal kabulü:** Varsayılan duvar kağıdı, Matugen şablonları, tema kalıcılığı, Kitty'nin kullanıcı kabuk başlangıcı, Starship palette'i, fontlar ve NoxOS Fastfetch logosu yeni kullanıcıda test edilsin.
 * [ ] **Discover backend'i:** Flatpak ve DNF/RPM ile uyumlu PackageKit arka ucu, yetkilendirme ve gerçek işlem sonuçları doğrulansın.
-* [ ] **Kısayol envanteri:** Çakışmalar giderilsin; Welcome rehberi ve iki masaüstü profilinin gerçek davranışı eşleşsin.
+* [ ] **Kısayol envanteri:** Çakışmalar giderilsin; Welcome rehberi ve masaüstü profilinin gerçek davranışı eşleşsin (Plasma profili ertelendi).
 
-**Geçiş koşulu:** İnternet olmadan iki profil de açılır; panel, launcher, pano, ses/parlaklık, güç menüsü, portal, yetkilendirme ve Discover işlemleri test edilir. Eksik executable/QML yolu veya yalnız renk dosyası şablonu varsa özellik tamamlandı işaretlenmez.
+**Geçiş koşulu:** İnternet olmadan Hyprland + Caelestia profili açılır (Plasma profili ertelendi); panel, launcher, pano, ses/parlaklık, güç menüsü, portal, yetkilendirme ve Discover işlemleri test edilir. Eksik executable/QML yolu veya yalnız renk dosyası şablonu varsa özellik tamamlandı işaretlenmez.
 
 ### Faz 8: Kurulum Sihirbazı (Installer) ve Canlı İmaj (Live ISO)
 
@@ -296,12 +314,12 @@ Minimal rootfs/ISO doğrulaması masaüstü paketlerinin tamamlanmasını beklem
 * [ ] **Grafik NoxOS Kurucusu (K-01 altyapı kararı):**
   * [ ] Mevcut `installer/noxos-installer.py` taslağının seçilen altyapıya geçiş veya yerini bırakma kapsamı tanımlansın.
   * [ ] Disk seçimi, önce/sonra görünümü ve GPT/ESP/root + LUKS2 şifreleme düzeni K-03, K-04 ve O-01 ile; dual-boot korumaları K-05 ile uygulansın.
-  * [ ] Masaüstü Seçimi: Caelestia Edition (Varsayılan) vs Plasma Edition + Zapret2 16 profil seçimi (`shellprocess@zapret2`).
+  * [ ] Masaüstü Seçimi: Caelestia Edition (Varsayılan) vs Plasma Edition (Plasma ertelendi; ilk sürümde seçim adımı yok) + Zapret2 16 profil seçimi (`shellprocess@zapret2`).
   * [ ] DNF5 ve Flatpak hazır paket/profil önbelleğinin kopyalanması.
   * [ ] Kullanıcı oluşturma, K-10 root/sudo politikası, dil/klavye/saat dilimi ve GRUB kurulumu.
   * [ ] Türkçe/erişilebilirlik ve günlük gizliliği K-02, K-06, K-08 kapsamında; başarı/yeniden başlatma K-09 kapsamında doğrulansın.
 * [ ] **NoxOS Welcome Uygulaması (`installer/noxos-welcome.py`):**
-  * [ ] İlk açılışta güncelleme kontrolü, tek tıkla Flathub yazılım kurulumu ve kısayol rehberi.
+  * [ ] İlk açılışta güncelleme kontrolü (F7-UPD arka plan denetimini kullanır), tek tıkla Flathub yazılım kurulumu ve kısayol rehberi.
 * [ ] **Önyüklenebilir ISO Üretimi:**
   * [x] `mksquashfs` ile kök sistemin sıkıştırılması (`zstd`). Kanıt: Y.
   * [x] GRUB EFI (`bootx64.efi` + `efiboot.img`) ve BIOS MBR hibrit önyükleme yapılandırması. Kanıt: Y, `iso/build-iso.sh` (P0-05).
@@ -484,3 +502,12 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
   * Rust `stage0` indirmesi chroot'ta DNS çözemedi: `04-enter-chroot.sh` host `resolv.conf`'unu kopyalar.
 
   Başarısız derlemelerin `/tmp` artıkları her çalıştırmada temizlenir. `dnftx` kontrolü eşzamanlı ve `SIGKILL` ile kesilen işlemleri kapsıyor (F6-05); `toolchain` ve `podman` kontrolleri eklendi. Sonuç: RPMDB 188 paket, **20 kontrol BIOS ve UEFI'de geçti**, CPU taraması temiz (Rust/Go/LLVM çalışma zamanı seçimi yapan dosyalar izin listesinde). Flathub VM'de yine atlandı; `zapret2` durdurulunca da ağ yoktu, neden QEMU kullanıcı ağı.
+- **9 Aralık 2026.** Faz 7 grup 1 (Wayland, X, Mesa, Xwayland, fontlar) derlendi ve VM testinde 21 kontrol BIOS ve UEFI'de geçti; RPM veritabanında 254 paket. Sorunlar ve çözümler:
+  * `fontconfig` 2.18 `meson` ≥ 1.11 istedi: `meson` 1.12.1'e güncellendi (eski kayıt dizini silinir).
+  * `libxkbfile` 1.2 yalnızca `meson` ile derleniyor (`configure` betiği yok).
+  * `spirv-llvm-translator` 23.1.4 kendi `spirv-headers-tag.conf` dosyasındaki SPIRV-Headers sürümünü ister: o sürüm yalnızca bu aşamada kullanılır, sistem başlıkları değişmez.
+  * `libclc` LLVM 23'te tek hedefli yeni düzene geçti ve Mesa 26.3 onu yalnızca rusticl veya Microsoft CLC açıksa ister: aşama çıkarıldı.
+  * Mesa 26.3 `libdrm` ≥ 2.4.133 istedi: `libdrm-update` aşaması (RPM kaydında `libdrm`).
+  * RPM bootstrap: `python-markupsafe` aşaması LFS `markupsafe` paketine yeniden adlandırıldı; rpm `unshare` eklentisi chroot'ta (`/` bağlama noktası değil) `%sysusers` betiğinde başarısız olduğu için `rpm -U --justdb` çağrısına `--noplugins` eklendi.
+  * CPU taraması: Mesa'nın BLAKE3 ve AMD addrlib AVX2 kodu ile `bindgen`/`cbindgen`'in `memchr`/`aho_corasick` kodu çalışma zamanında işlemci denetimi yapar; izin listesine eklendi.
+  * Kullanıcı kararı: KDE Plasma ilk sürümden ertelendi, ilk hedef açılan live ISO (Bölüm 3).
