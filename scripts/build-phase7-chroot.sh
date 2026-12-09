@@ -93,7 +93,10 @@ xfce_autotools() {
     make -j"$(mem_jobs)"
     make DESTDIR="$NOXOS_STAGE" install
 }
-export -f mem_jobs xorg_autotools meson_build cmake_build pip_install xfce_autotools
+kf6_build() {
+    cmake_build -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON "$@"
+}
+export -f mem_jobs xorg_autotools meson_build cmake_build pip_install xfce_autotools kf6_build
 
 
 # =====================================================================================
@@ -734,6 +737,19 @@ build_stage ffmpeg ffmpeg-9.0.3.tar.xz bash -ec '
 # `git clone --recursive` ile üretilip sha256 ile sabitlenmiştir.
 build_stage libplacebo libplacebo-7.387.0.tar.gz meson_build -Ddemos=false -Dtests=false -Dd3d11=disabled     -Dunwind=disabled
 build_stage mpv mpv-0.42.0.tar.gz meson_build -Dx11=disabled -Dlua=luajit -Dmanpage-build=disabled     -Dhtml-build=disabled -Dpdf-build=disabled -Dtests=false
+
+# Calamares (kurucu): Qt Linguist araçları, KDE Frameworks 6 alt kümesi, polkit-qt, kpmcore (bölümleme), yaml-cpp.
+# libpwquality (cracklib gerektirir) sonraya kaldı; Calamares onsuz derlenir (parola kalite denetimi kapalı).
+build_stage qt6-qttools qttools-everywhere-src-6.12.1.tar.xz qt_module -DFEATURE_clang=OFF -DFEATURE_qdoc=OFF     -DFEATURE_assistant=OFF -DFEATURE_designer=OFF -DFEATURE_pixeltool=OFF -DFEATURE_distancefieldgenerator=OFF
+build_stage extra-cmake-modules extra-cmake-modules-6.32.0.tar.xz kf6_build -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF
+build_stage kcoreaddons kcoreaddons-6.32.0.tar.xz kf6_build
+build_stage ki18n ki18n-6.32.0.tar.xz kf6_build
+build_stage kconfig kconfig-6.32.0.tar.xz kf6_build
+build_stage kwidgetsaddons kwidgetsaddons-6.32.0.tar.xz kf6_build
+build_stage polkit-qt polkit-qt-1-0.201.1.tar.xz cmake_build -DQT_MAJOR_VERSION=6 -DBUILD_TESTING=OFF
+build_stage yaml-cpp yaml-cpp-0.9.0.tar.gz cmake_build -DYAML_BUILD_SHARED_LIBS=ON -DYAML_CPP_BUILD_TESTS=OFF     -DYAML_CPP_BUILD_TOOLS=OFF
+build_stage kpmcore kpmcore-26.08.3.tar.xz kf6_build
+build_stage calamares calamares-3.3.14.tar.gz cmake_build -DWITH_QT6=ON -DBUILD_TESTING=OFF -DINSTALL_CONFIG=ON     -DSKIP_MODULES="webview interactiveterminal tracking plasmalnf"
 
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
