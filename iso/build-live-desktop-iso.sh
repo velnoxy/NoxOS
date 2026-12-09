@@ -26,6 +26,38 @@ bash "$scripts/07-stage-live-rootfs.sh" "$build_root" "$stage"
 bash "$scripts/08-install-configs.sh" "$stage" --profile caelestia --live
 bash "$scripts/14-stage-live-desktop.sh" "$stage"
 
+# Hata ayıklama (NOXOS_LIVE_DEBUG=1): açılıştan sonra süreç, oturum ve Hyprland günlüklerini ikinci seri porta (ttyS1) yazar.
+if [[ ${NOXOS_LIVE_DEBUG:-0} == 1 ]]; then
+    install -d "$stage/usr/libexec"
+    cat > "$stage/usr/libexec/noxos-live-debug" <<'DBG'
+#!/bin/sh
+exec > /dev/ttyS1 2>&1
+for wait in 40 50 60; do
+    sleep "$wait"
+    echo "=== DEBUG t+$wait ==="
+    ps -eo pid,user,args | grep -E 'Hyprland|quickshell|caelestia|kitty|pipewire|start-hypr' | grep -v grep
+    loginctl list-sessions --no-pager 2>&1
+    ls -la /run/user/1000 2>&1 | head -12
+    for log in /run/user/1000/hypr/*/hyprland.log; do echo "--- $log"; tail -60 "$log"; done 2>&1
+    echo "--- journal"
+    journalctl -b --no-pager -n 60 2>&1 | grep -i -E 'hypr|quickshell|caelestia|segfault|coredump|drm|gpu' | tail -20
+    echo "--- dmesg"
+    dmesg | grep -i -E 'drm|virtio_gpu|segfault|oom' | tail -12
+done
+DBG
+    chmod 0755 "$stage/usr/libexec/noxos-live-debug"
+    cat > "$stage/etc/systemd/system/noxos-live-debug.service" <<'DBG'
+[Unit]
+Description=NoxOS canli masaustu hata ayiklama
+After=multi-user.target
+[Service]
+ExecStart=/usr/libexec/noxos-live-debug
+[Install]
+WantedBy=multi-user.target
+DBG
+    ln -sfn ../noxos-live-debug.service "$stage/etc/systemd/system/multi-user.target.wants/noxos-live-debug.service"
+fi
+
 # Çekirdek modülleri (GPU sürücüleri dahil) ve bağımlılık dizini.
 src_mods=$mod_root/lib/modules/$release
 [[ -d $src_mods ]] || src_mods=$mod_root/usr/lib/modules/$release

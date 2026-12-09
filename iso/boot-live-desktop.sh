@@ -36,7 +36,7 @@ sock=$out/qmp.sock
 rm -f -- "$sock" "$out"/shot-*.png
 : > "$out/serial.log"
 qemu-system-x86_64 -machine "q35,accel=$accel" -cpu "$cpu" -smp 4 -m "${NOXOS_QEMU_MEM:-4096}" \
-    -device virtio-vga -display none -serial "file:$out/serial.log" \
+    -device virtio-vga -display none -serial "file:$out/serial.log" -serial "file:$out/serial2.log" \
     -qmp "unix:$sock,server,nowait" -nic user,model=virtio-net-pci -no-reboot \
     -boot d -cdrom "$iso" "${opts[@]}" &
 qemu=$!

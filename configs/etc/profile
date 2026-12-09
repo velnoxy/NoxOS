@@ -1,0 +1,30 @@
+# NoxOS /etc/profile: oturum açma kabukları için ortak başlangıç (LFS /etc/profile temellidir).
+# /etc/profile.d/*.sh betikleri burada okunur; yalnızca kabuk oturumu açıldığında çalışır.
+
+# Dil ve yerel ayar: systemd'nin okuduğu /etc/locale.conf ile aynı kaynak.
+if [ -r /etc/locale.conf ]; then
+    set -a
+    . /etc/locale.conf
+    set +a
+fi
+
+# Yürütülebilir dosya yolu: /etc/login.defs bir yol vermediyse güvenli bir varsayılan.
+case ":${PATH:-}:" in
+    *:/usr/bin:*) ;;
+    *) PATH=/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin ;;
+esac
+if [ "$(id -u)" -eq 0 ]; then
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+else
+    PATH=/usr/local/bin:/usr/bin:/usr/sbin
+fi
+export PATH
+
+# Başlık dosyaları, çalışma zamanı dizini ve düzenleyici için bilinen varsayılanlar.
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}"
+
+for script in /etc/profile.d/*.sh; do
+    [ -r "$script" ] && . "$script"
+done
+unset script

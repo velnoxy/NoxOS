@@ -94,6 +94,7 @@ ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 install_into_root 0644 etc/locale.conf etc/locale.conf
 install_into_root 0644 etc/vconsole.conf etc/vconsole.conf
 install_into_root 0644 etc/fonts/local.conf etc/fonts/local.conf
+install_into_root 0644 etc/profile etc/profile
 install_into_root 0644 etc/profile.d/noxos-shell.sh etc/profile.d/noxos-shell.sh
 install_into_root 0644 etc/systemd/zram-generator.conf etc/systemd/zram-generator.conf
 install_into_root 0755 etc/systemd/noxos-zram-setup.sh usr/libexec/noxos-zram-setup
