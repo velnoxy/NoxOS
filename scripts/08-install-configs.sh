@@ -94,6 +94,7 @@ ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 install_into_root 0644 etc/locale.conf etc/locale.conf
 install_into_root 0644 etc/vconsole.conf etc/vconsole.conf
 install_into_root 0644 etc/fonts/local.conf etc/fonts/local.conf
+install_into_root 0644 etc/profile etc/profile
 install_into_root 0644 etc/profile.d/noxos-shell.sh etc/profile.d/noxos-shell.sh
 install_into_root 0644 etc/systemd/zram-generator.conf etc/systemd/zram-generator.conf
 install_into_root 0755 etc/systemd/noxos-zram-setup.sh usr/libexec/noxos-zram-setup
@@ -143,8 +144,7 @@ fi
 if [[ $profile == caelestia ]]; then
     install_into_root 0755 caelestia/caelestia-env.sh etc/caelestia/caelestia-env.sh
     install_into_root 0644 caelestia/default.png usr/share/backgrounds/noxos/default.png
-    install_into_root 0644 hyprland/hyprland.conf etc/skel/.config/hypr/hyprland.conf
-    install_into_root 0644 hyprland/colors.conf etc/skel/.config/hypr/colors.conf
+    install_into_root 0644 hyprland/hyprland.lua etc/skel/.config/hypr/hyprland.lua
     install_into_root 0644 matugen/config.toml etc/skel/.config/matugen/config.toml
     install_into_root 0644 matugen/templates/hyprland-colors.conf etc/skel/.config/matugen/templates/hyprland-colors.conf
     install_into_root 0644 matugen/templates/kitty-colors.conf etc/skel/.config/matugen/templates/kitty-colors.conf
@@ -166,6 +166,8 @@ if [[ $live == 1 ]]; then
     printf 'mode=live\nprofile=%s\n' "$profile" > "$root/etc/noxos/session-mode"
     chmod 0644 "$root/etc/noxos/session-mode"
     install_into_root 0644 live/sddm-autologin.conf etc/sddm.conf.d/20-live-autologin.conf
+    install_into_root 0644 live/getty-autologin.conf etc/systemd/system/getty@tty1.service.d/20-noxos-live-autologin.conf
+    install_into_root 0644 live/noxos-live-session.sh etc/profile.d/noxos-live-session.sh
     install_into_root 0755 live/noxos-launch-installer.sh usr/libexec/noxos-launch-installer
     install_into_root 0644 live/noxos-install.desktop usr/share/applications/noxos-install.desktop
     install_into_root 0644 live/noxos-live-autostart.desktop etc/xdg/autostart/noxos-live-installer.desktop
