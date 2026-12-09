@@ -719,5 +719,21 @@ build_stage libxfce4ui libxfce4ui-4.20.2.tar.bz2 xfce_autotools --disable-glade 
 build_stage exo exo-4.20.0.tar.bz2 xfce_autotools
 build_stage thunar thunar-4.20.10.tar.bz2 xfce_autotools
 
+# mpv (medya oynatıcı): ffmpeg (LGPL, OpenSSL ile https), libass, libplacebo. X11 kapalı, yalnızca Wayland.
+build_stage libass libass-0.17.5.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage ffmpeg ffmpeg-9.0.3.tar.xz bash -ec '
+    ./configure --prefix=/usr --enable-shared --disable-static --disable-doc --disable-debug         --enable-vaapi --enable-libdrm --enable-openssl --enable-version3
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+# libplacebo: sürüm arşivi git alt modüllerini (glad, jinja, fast_float...) içermez; arşiv yerelde
+# `git clone --recursive` ile üretilip sha256 ile sabitlenmiştir.
+build_stage libplacebo libplacebo-7.387.0.tar.gz meson_build -Ddemos=false -Dtests=false -Dd3d11=disabled     -Dunwind=disabled
+build_stage mpv mpv-0.42.0.tar.gz meson_build -Dx11=disabled -Dlua=luajit -Dmanpage-build=disabled     -Dhtml-build=disabled -Dpdf-build=disabled -Dtests=false
+
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
