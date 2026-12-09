@@ -88,7 +88,12 @@ cmake_build() {
 pip_install() {
     pip3 install --no-build-isolation --no-deps --no-index --root="$NOXOS_STAGE" --prefix=/usr .
 }
-export -f mem_jobs xorg_autotools meson_build cmake_build pip_install
+xfce_autotools() {
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-gtk-doc         --disable-introspection --disable-vala "$@"
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+}
+export -f mem_jobs xorg_autotools meson_build cmake_build pip_install xfce_autotools
 
 
 # =====================================================================================
@@ -705,6 +710,14 @@ build_stage helium helium-0.22.7.1-x86_64_linux.tar.xz bash -ec '
 # Hyprland arayüz araçları (hyprland-guiutils: izin/uyarı diyalogları; hyprtoolkit'e dayanır).
 build_stage hyprtoolkit hyprtoolkit-0.8.0.tar.gz cmake_build
 build_stage hyprland-guiutils hyprland-guiutils-0.2.2.tar.gz cmake_build
+
+# Thunar (dosya yöneticisi): GTK3 ve Xfce kütüphaneleri. X11 ve Wayland arka uçları açık, Broadway kapalı.
+build_stage gtk3 gtk+-3.24.43.tar.xz meson_build -Dintrospection=false -Dgtk_doc=false -Dman=false     -Ddemos=false -Dexamples=false -Dtests=false -Dbroadway_backend=false -Dcolord=no -Dprint_backends=file,lpr
+build_stage libxfce4util libxfce4util-4.20.1.tar.bz2 xfce_autotools
+build_stage xfconf xfconf-4.20.0.tar.bz2 xfce_autotools
+build_stage libxfce4ui libxfce4ui-4.20.2.tar.bz2 xfce_autotools --disable-glade --disable-gladeui2
+build_stage exo exo-4.20.0.tar.bz2 xfce_autotools
+build_stage thunar thunar-4.20.10.tar.bz2 xfce_autotools
 
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
