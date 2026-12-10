@@ -156,6 +156,7 @@ fi
 # Donanım seçimi: NVIDIA ayarları yalnız açık --nvidia seçildiğinde uygulanır.
 if [[ $nvidia == 1 ]]; then
     install_into_root 0644 etc/modprobe.d/nvidia.conf etc/modprobe.d/nvidia.conf
+    install_into_root 0644 etc/modules-load.d/nvidia.conf etc/modules-load.d/nvidia.conf
     install_into_root 0644 etc/environment.d/nvidia-wayland.conf etc/environment.d/nvidia-wayland.conf
     install_into_root 0644 etc/systemd/system-preset/85-noxos-nvidia.preset etc/systemd/system-preset/85-noxos-nvidia.preset
 fi

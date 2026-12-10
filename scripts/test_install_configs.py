@@ -91,6 +91,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "etc/xdg/autostart/noxos-welcome.desktop").is_file())
 
             self.assertFalse((root / "etc/modprobe.d/nvidia.conf").exists())
+            self.assertFalse((root / "etc/modules-load.d/nvidia.conf").exists())
             self.assertFalse((root / "etc/environment.d/nvidia-wayland.conf").exists())
             self.assertFalse((root / "etc/systemd/system-preset/85-noxos-nvidia.preset").exists())
             self.assertFalse((root / "etc/noxos/session-mode").exists())
@@ -128,6 +129,7 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertFalse((root / "etc/xdg/autostart/noxos-welcome.desktop").exists())
             self.assertTrue((root / "etc/xdg/xdg-desktop-portal/kde-portals.conf").is_file())
             self.assertTrue((root / "etc/modprobe.d/nvidia.conf").is_file())
+            self.assertTrue((root / "etc/modules-load.d/nvidia.conf").is_file())
             self.assertTrue((root / "etc/environment.d/nvidia-wayland.conf").is_file())
             self.assertTrue((root / "etc/systemd/system-preset/85-noxos-nvidia.preset").is_file())
             session_mode = (root / "etc/noxos/session-mode").read_text(encoding="utf-8")
