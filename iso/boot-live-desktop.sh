@@ -28,6 +28,10 @@ if [[ -n ${NOXOS_DISK:-} ]]; then
     disk_opts=(-drive "if=none,id=nox0,format=raw,file=$NOXOS_DISK" -device nvme,drive=nox0,serial=noxos0)
 fi
 
+# NOXOS_NO_CDROM=1: ISO olmadan yalnizca diskten ac (kurulu sistemi dene).
+cd_opts=(-boot d -cdrom "$iso")
+[[ ${NOXOS_NO_CDROM:-0} == 1 ]] && cd_opts=(-boot c)
+
 accel=${NOXOS_QEMU_ACCEL:-}
 if [[ -z $accel ]]; then
     [[ -w /dev/kvm ]] && accel=kvm || accel=tcg
@@ -51,7 +55,7 @@ rm -f -- "$sock" "$out"/shot-*.png
 qemu-system-x86_64 -machine "q35,accel=$accel" -cpu "$cpu" -smp 4 -m "${NOXOS_QEMU_MEM:-4096}" \
     -device virtio-vga -display none -serial "file:$out/serial.log" -serial "file:$out/serial2.log" \
     -qmp "unix:$sock,server,nowait" -nic user,model=virtio-net-pci -usb -device usb-tablet -no-reboot \
-    -boot d -cdrom "$iso" "${opts[@]}" "${disk_opts[@]}" &
+    "${cd_opts[@]}" "${opts[@]}" "${disk_opts[@]}" &
 qemu=$!
 trap 'kill "$qemu" 2>/dev/null || true' EXIT
 
