@@ -197,6 +197,10 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
 * [x] **F5-25 Gömülü çekirdek seçenekleri** (`OVERLAY_FS`, `SQUASHFS`, `ISO9660_FS`, `LOOP`, `CGROUPS`, `DEVTMPFS`, nftables/NFQUEUE, `ZRAM`, `DM_CRYPT`, `DRM_SIMPLEDRM`, FUSE/USER_NS/VETH, kablosuz yığın) ve `modules_install`; `06-build-kernel.sh` her seçeneğin `.config`'e girdiğini doğrular. Kanıt: Y.
 * [ ] **F5-26 NVIDIA hibrit desteği (P1-11).** `nvidia-open`/`nvidia-utils`/`egl-wayland`, `nvidia-drm.modeset=1`, Wayland ortam değişkenleri yalnız uygun donanımda; kernel ABI, modül yeniden derleme, initramfs yenileme, suspend/resume servisleri ve VRAM saklama ayrı kabul testleriyle.
 * [ ] **F5-27 `CUPS` ve `SANE`** (yazıcı/tarayıcı).
+* [ ] **F5-32 Geniş donanım desteği (çekirdek ve firmware).** Şu an `configs/kernel/live-x86_64.config` yalnız seçilmiş sürücüleri açıyor; seçilmeyen çip desteksiz kalır (örnek: RTL8852BE için `RTW89_8852BE` yok, yalnız `RTW89_8852AE` var).
+  * [ ] Sürücü ailelerinin tamamı modül olarak: Wi-Fi (Intel, Atheros, Realtek rtw88/rtw89/rtl8xxxu, MediaTek, Broadcom, Qualcomm, USB), Ethernet (r8169, e1000e, igb, igc, ixgbe, USB), Bluetooth (`btusb`, `btrtl`, `btintel`, `btmtk`, `btbcm`), GPU (amdgpu, i915/xe, nouveau), ses (HDA, SOF, USB), giriş (I2C-HID, dokunmatik yüzey), UVC kamera. Orta yol: yaygın aileler (~600–900 modül, tahmin ~15–20 dk derleme); tam küme: ~4000 modül (tahmin ~45–75 dk, mevcut 66 modüllü derleme ~5 dk sürdü). Her istek `06-build-kernel.sh` doğrulamasından geçmeli.
+  * [ ] `build-phase5-chroot.sh` firmware kırpmasının (satır ~721) tam `linux-firmware`'e genişletilmesi; ISO boyutu etkisi ölçülecek.
+  * [ ] Donanım matrisi: gerçek makinelerde Wi-Fi/Ethernet/BT/ses/GPU kanıtı (F9). İlk hedef makine: RTL8852BE Wi-Fi, RTL8168 Ethernet, Realtek Bluetooth.
 
 **Boot ve güvenlik zinciri**
 * [ ] **F5-28 `shim` 16.1 + `efibootmgr` 18.**
