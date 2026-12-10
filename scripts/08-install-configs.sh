@@ -160,6 +160,8 @@ if [[ $nvidia == 1 ]]; then
     install_into_root 0644 etc/systemd/system-preset/85-noxos-nvidia.preset etc/systemd/system-preset/85-noxos-nvidia.preset
 fi
 
+install_into_root 0644 etc/dracut.conf.d/10-noxos.conf etc/dracut.conf.d/10-noxos.conf
+
 # Canlı oturum ile kurulu sistem ayrımı: live autologin ve kurucu kurulu sisteme taşınmaz.
 if [[ $live == 1 ]]; then
     mkdir -p -- "$root/etc/noxos"

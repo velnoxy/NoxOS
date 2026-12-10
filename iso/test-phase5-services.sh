@@ -639,14 +639,14 @@ chk_apps() {
     done
 }
 
-# Kurulu sistemin initramfs'i: dracut hostonly olmadan üretebilmeli (systemd, udev ve LUKS için cryptsetup içermeli).
+# Kurulu sistemin initramfs'i: dracut hostonly olmadan üretebilmeli (klasik init; udev ve LUKS için cryptsetup içermeli).
 chk_dracut() {
     command -v dracut >/dev/null 2>&1 || { echo "DRACUT_MISSING"; return 1; }
     command -v cpio >/dev/null 2>&1 || { echo "CPIO_MISSING"; return 1; }
     out=$(timeout 600 dracut -f --no-hostonly --kver "$(uname -r)" /tmp/dracut-test.img 2>&1)         || { echo "DRACUT_FAILED: $(echo "$out" | tail -6)"; return 1; }
     [ -s /tmp/dracut-test.img ] || { echo "DRACUT_NO_IMAGE"; return 1; }
     list=$(lsinitrd /tmp/dracut-test.img 2>&1) || { echo "LSINITRD_FAILED"; return 1; }
-    for pat in 'systemd' 'udevd' 'cryptsetup'; do
+    for pat in 'udevadm' 'cryptsetup'; do
         echo "$list" | grep -q "$pat" || { echo "DRACUT_MISSING_COMPONENT: $pat"; return 1; }
     done
 }

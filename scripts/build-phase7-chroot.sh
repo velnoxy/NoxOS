@@ -763,5 +763,19 @@ build_stage dracut dracut-ng-113.tar.gz bash -ec '
     make DESTDIR="$NOXOS_STAGE" install
 '
 
+# GRUB x86_64-efi: Faz 4 yalnızca i386-pc kurar; UEFI kurulumu (grub-install --target=x86_64-efi) için platform
+# dizini ayrı derlenir. Yalnızca /usr/lib/grub/x86_64-efi sahneye alınır (araçlar Faz 4 derlemesinden gelir).
+build_stage grub-efi grub-2.12.tar.xz bash -ec '
+    unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS
+    echo depends bli part_gpt > grub-core/extra_deps.lst
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-efiemu --disable-werror --with-platform=efi --target=x86_64
+    make -j1
+    tmp=$(mktemp -d)
+    make DESTDIR="$tmp" install
+    install -d "$NOXOS_STAGE/usr/lib/grub"
+    cp -a "$tmp/usr/lib/grub/x86_64-efi" "$NOXOS_STAGE/usr/lib/grub/"
+    rm -rf "$tmp"
+'
+
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
