@@ -138,7 +138,25 @@ src_mods=$mod_root/lib/modules/$release
 mkdir -p -- "$stage/usr/lib/modules"
 rm -rf -- "$stage/usr/lib/modules/$release"
 cp -a -- "$src_mods" "$stage/usr/lib/modules/$release"
-[[ -f $stage/usr/lib/modules/$release/modules.dep ]] || chroot "$stage" /usr/sbin/depmod -a "$release"
+needs_depmod=0
+[[ -f $stage/usr/lib/modules/$release/modules.dep ]] || needs_depmod=1
+
+# NVIDIA sürücüsü (isteğe bağlı): NOXOS_NVIDIA_STAGE=07-build-nvidia.sh çıktısı. Modüller ve kullanıcı alanı imaja girer
+# ama varsayılan açılışlarda YÜKLENMEZ (modprobe.d kara listesi): yalnız GRUB'daki "NVIDIA proprietary driver" girişi
+# (noxos.gpu=nvidia) bir birimle bunları yükler. Böylece nvidia ve nouveau aynı GPU için yarışmaz.
+if [[ -n ${NOXOS_NVIDIA_STAGE:-} ]]; then
+    nv=$(realpath -e -- "$NOXOS_NVIDIA_STAGE")
+    [[ -f $nv/lib/modules/$release/extra/nvidia.ko && -x $nv/usr/bin/nvidia-smi ]] ||
+        die "NVIDIA hazırlık kökü eksik veya çekirdek sürümüyle uyuşmuyor: $nv"
+    cp -a --no-preserve=ownership -- "$nv/lib/modules/$release/extra" "$stage/usr/lib/modules/$release/"
+    cp -a --no-preserve=ownership -- "$nv/usr/." "$stage/usr/"
+    install -Dm0644 -- "$source_dir/nvidia-live/10-noxos-nvidia-live.conf" "$stage/etc/modprobe.d/10-noxos-nvidia-live.conf"
+    install -Dm0644 -- "$source_dir/nvidia-live/noxos-nvidia-live.service" "$stage/etc/systemd/system/noxos-nvidia-live.service"
+    ln -sfn ../noxos-nvidia-live.service "$stage/etc/systemd/system/multi-user.target.wants/noxos-nvidia-live.service"
+    needs_depmod=1
+    chroot "$stage" /usr/bin/env -i PATH=/usr/bin:/usr/sbin /usr/sbin/ldconfig
+fi
+[[ $needs_depmod == 0 ]] || chroot "$stage" /usr/sbin/depmod -a "$release"
 
 bash "$source_dir/build-initramfs.sh" "$stage" "$output/initramfs.img"
 bash "$source_dir/build-iso.sh" "$stage" "$kernel" "$output/initramfs.img" "$output/noxos-live-desktop.iso"

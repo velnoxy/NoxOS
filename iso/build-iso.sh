@@ -42,6 +42,11 @@ menuentry 'NoxOS Live' {
     linux /boot/vmlinuz modprobe.blacklist=nouveau console=ttyS0,115200 console=tty0
     initrd /boot/initramfs.img
 }
+menuentry 'NoxOS Live (NVIDIA proprietary driver)' {
+    search --no-floppy --label NOXOS_LIVE --set=root
+    linux /boot/vmlinuz modprobe.blacklist=nouveau noxos.gpu=nvidia nvidia-drm.modeset=1 nvidia-drm.fbdev=1 console=ttyS0,115200 console=tty0
+    initrd /boot/initramfs.img
+}
 menuentry 'NoxOS Live (All GPU Drivers incl. nouveau, experimental)' {
     search --no-floppy --label NOXOS_LIVE --set=root
     linux /boot/vmlinuz console=ttyS0,115200 console=tty0

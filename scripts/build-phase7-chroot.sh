@@ -259,6 +259,21 @@ build_stage linux-firmware-gpu linux-firmware-20261124.tar.xz bash -ec '
     test -e "$fw/nvidia/ad107/gsp/gsp-570.144.bin"
 '
 
+# Intel SOF (Sound Open Firmware): Alder Lake ve sonrası dizüstülerde ses yolu ve dijital mikrofon. linux-firmware içinde
+# değildir (ayrı proje). Hata ayıklama sözlükleri (.ldc) alınmaz.
+build_stage sof-firmware sof-bin-2026.09.2.tar.gz bash -ec '
+    fw="$NOXOS_STAGE/usr/lib/firmware/intel"
+    mkdir -p "$fw" "$NOXOS_STAGE/usr/share/licenses/sof-firmware"
+    for d in sof sof-ipc4 sof-ipc4-lib sof-tplg sof-ipc4-tplg sof-ace-tplg; do
+        [ -d "$d" ] || continue
+        cp -a "$d" "$fw"/
+    done
+    find "$fw" -name "*.ldc" -delete
+    cp -a LICENCE.Intel "$NOXOS_STAGE/usr/share/licenses/sof-firmware/"
+    test -e "$fw/sof/sof-adl.ri"
+    test -d "$fw/sof-tplg"
+'
+
 # Mesa: AMD (radeonsi, r600, radv), Intel (iris, crocus, anv, hasvk), NVIDIA (nouveau, nvk), sanal
 # makineler (virgl, svga, venus), zink ve yazılım çizimi (llvmpipe, lavapipe). Patentli video
 # kodekleri kapalı (all_free). NVK crate kaynakları imzalı Mesa arşivindeki wrap dosyalarında
