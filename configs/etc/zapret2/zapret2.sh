@@ -16,7 +16,7 @@ PRESETS=/etc/zapret2/presets.json
 TOOL=/usr/libexec/noxos-zapret2-preset
 
 usage() {
-    sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
     exit "${1:-0}"
 }
 
