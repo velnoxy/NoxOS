@@ -11,6 +11,8 @@ strings:
     bootloaderEntryName: NoxOS
     productUrl:          https://noxos.org
     supportUrl:          https://github.com/noxos-linux/noxos
+    knownIssuesUrl:      https://github.com/noxos-linux/noxos/issues
+    releaseNotesUrl:     https://github.com/noxos-linux/noxos/releases
 
 images:
     productLogo:         "/usr/share/plymouth/themes/noxos/logo.png"
@@ -22,4 +24,5 @@ style:
     SidebarTextCurrent:   "#89b4fa"
     SidebarBackgroundCurrent: "#1e2230"
 
+slideshow: "show.qml"
 slideshowAPI: 2
