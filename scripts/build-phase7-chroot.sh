@@ -795,5 +795,25 @@ swappy_build() {
 }
 build_stage swappy swappy-1.8.0.tar.gz swappy_build
 
+# Calamares unpackfs, canlı SquashFS imajını unsquashfs ile açar.
+build_stage squashfs-tools squashfs-tools-4.7.5.tar.gz bash -ec '
+    cd squashfs-tools
+    opts="LZO_SUPPORT=0 XZ_SUPPORT=1 ZSTD_SUPPORT=1 LZ4_SUPPORT=1 COMP_DEFAULT=zstd"
+    make -j"$(mem_jobs)" $opts
+    install -d "$NOXOS_STAGE/usr/bin"
+    install -m0755 unsquashfs mksquashfs "$NOXOS_STAGE/usr/bin/"
+    ln -sf unsquashfs "$NOXOS_STAGE/usr/bin/sqfscat"
+    ln -sf mksquashfs "$NOXOS_STAGE/usr/bin/sqfstar"
+    "$NOXOS_STAGE/usr/bin/unsquashfs" -version | head -1
+'
+
+# Calamares unpackfs, açılan dosyaları hedefe rsync ile kopyalar.
+build_stage rsync rsync-3.5.2.tar.gz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-openssl --disable-lz4 --disable-md2man --disable-idn
+    make -j"$(mem_jobs)"
+    make install
+    rsync --version | head -1
+'
+
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'

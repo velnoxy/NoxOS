@@ -25,6 +25,8 @@ stage=$output/live-rootfs
 bash "$scripts/07-stage-live-rootfs.sh" "$build_root" "$stage"
 bash "$scripts/08-install-configs.sh" "$stage" --profile caelestia --live
 bash "$scripts/14-stage-live-desktop.sh" "$stage"
+# Kurucu (Calamares: dracut, grub-mkconfig) hedefte /boot icinde cekirdek arar; imaja da koy.
+install -Dm0644 -- "$kernel" "$stage/boot/vmlinuz-$release"
 
 # Kurulum öz-sınaması (NOXOS_INSTALL_TEST=1; yalnızca test ISO'su): açılışta /dev/nvme0n1'i bölümleyip canlı sistemi
 # kurar (Calamares modüllerinin yaptığı işi betikle yapar), dracut ve GRUB ile önyüklenebilir kılar, kapanır.
