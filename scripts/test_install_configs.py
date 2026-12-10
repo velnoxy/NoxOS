@@ -47,6 +47,8 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "etc/vconsole.conf").is_file())
             self.assertTrue((root / "etc/xdg/mimeapps.list").is_file())
             self.assertTrue((root / "etc/xdg/fastfetch/noxos.ascii").is_file())
+            self.assertTrue((root / "usr/bin/noxos-fastfetch").is_file())
+            self.assertTrue((root / "usr/share/noxos/fastfetch/logo-shine.frames").is_file())
             self.assertTrue((root / "etc/skel/.config/starship.toml").is_file())
             self.assertTrue((root / "etc/skel/.config/kitty/kitty.conf").is_file())
             self.assertTrue((root / "etc/skel/.config/kitty/colors.conf").is_file())

@@ -830,5 +830,8 @@ build_stage rsync rsync-3.5.2.tar.gz bash -ec '
     rsync --version | head -1
 '
 
+# fastfetch: sistem bilgisi (terminal açılışında noxos-fastfetch çağırır). Kütüphaneleri çalışma zamanında yükler
+# (dlopen), bu yüzden yalnız bulunan sistem kütüphaneleriyle çalışır; test ve flashfetch derlenmez.
+build_stage fastfetch fastfetch-2.72.0.tar.gz cmake_build -DBUILD_TESTS=OFF -DBUILD_FLASHFETCH=OFF
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
