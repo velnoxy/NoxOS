@@ -22,6 +22,12 @@ if [[ -z $timeline ]]; then
     for ((s = 30; s <= total; s += 30)); do timeline+="${timeline:+,}$s:shot"; done
 fi
 
+# Istege bagli bos NVMe disk (kurulum denemesi icin): NOXOS_DISK=/yol/disk.raw
+disk_opts=()
+if [[ -n ${NOXOS_DISK:-} ]]; then
+    disk_opts=(-drive "if=none,id=nox0,format=raw,file=$NOXOS_DISK" -device nvme,drive=nox0,serial=noxos0)
+fi
+
 accel=${NOXOS_QEMU_ACCEL:-}
 if [[ -z $accel ]]; then
     [[ -w /dev/kvm ]] && accel=kvm || accel=tcg
@@ -44,8 +50,8 @@ rm -f -- "$sock" "$out"/shot-*.png
 : > "$out/serial2.log"
 qemu-system-x86_64 -machine "q35,accel=$accel" -cpu "$cpu" -smp 4 -m "${NOXOS_QEMU_MEM:-4096}" \
     -device virtio-vga -display none -serial "file:$out/serial.log" -serial "file:$out/serial2.log" \
-    -qmp "unix:$sock,server,nowait" -nic user,model=virtio-net-pci -no-reboot \
-    -boot d -cdrom "$iso" "${opts[@]}" &
+    -qmp "unix:$sock,server,nowait" -nic user,model=virtio-net-pci -usb -device usb-tablet -no-reboot \
+    -boot d -cdrom "$iso" "${opts[@]}" "${disk_opts[@]}" &
 qemu=$!
 trap 'kill "$qemu" 2>/dev/null || true' EXIT
 
@@ -97,6 +103,17 @@ for at, kind, arg in sorted(events):
     elif kind == "key":
         key(arg)
         print(f"{at}s key {arg}", flush=True)
+    elif kind == "click":
+        # click:X:Y  (piksel; ekran 1280x800 varsayilir) sol tik
+        px, py = (int(v) for v in arg.split(":"))
+        ax, ay = px * 32767 // 1280, py * 32767 // 800
+        call("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": ax}},
+                                         {"type": "abs", "data": {"axis": "y", "value": ay}}])
+        time.sleep(0.5)
+        call("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
+        time.sleep(0.3)
+        call("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
+        print(f"{at}s click {arg}", flush=True)
     elif kind == "type":
         for ch in arg:
             key(SPECIAL.get(ch, ch))

@@ -23,6 +23,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
     -- Caelestia kabuğu: panel, başlatıcı, bildirimler, kontrol merkezi.
     hl.exec_cmd("caelestia shell -d")
+    -- Canlı oturumda kurucuyu aç (XDG autostart bu oturumda işlenmiyor); kurulu sistemde hiçbir şey yapmaz.
+    hl.exec_cmd("sh -c 'grep -Fxqs mode=live /etc/noxos/session-mode && sleep 6 && exec /usr/libexec/noxos-launch-installer --autostart'")
 end)
 
 -----------------------
