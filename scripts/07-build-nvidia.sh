@@ -82,6 +82,12 @@ for f in "$lib"/lib*.so.*; do
     [[ -n $soname && $soname != "${f##*/}" ]] && ln -sfn -- "${f##*/}" "$lib/$soname"
 done
 
+# GBM arka ucu: Mesa'nın libgbm'i, DRM sürücü adına göre /usr/lib/gbm/<ad>_gbm.so dosyasını yükler (nvidia-drm ->
+# nvidia-drm_gbm.so). Bağlantı olmadan Wayland derleyicisi (Hyprland/aquamarine) NVIDIA üzerinde arabellek ayıramaz.
+install -d -m 0755 "$lib/gbm"
+ln -sfn ../libnvidia-allocator.so.1 "$lib/gbm/nvidia-drm_gbm.so"
+[[ -e $lib/libnvidia-allocator.so.1 ]] || die 'libnvidia-allocator.so.1 yok.'
+
 bin=$stage/usr/bin
 install -d -m 0755 "$bin"
 for b in nvidia-smi nvidia-persistenced nvidia-powerd nvidia-cuda-mps-control nvidia-cuda-mps-server nvidia-debugdump; do

@@ -7,6 +7,7 @@
 # kalınırsa kare atlanır, süre kaymaz. İlk ve son kare statik fastfetch logosuyla aynıdır.
 #
 # Animasyon yalnızca argümansız, etkileşimli, yerel ve yeterince büyük bir terminalde oynar; NO_ANIM=1 ile kapanır.
+# EPOCHREALTIME ondalık ayırıcısı yerele göre nokta veya virgüldür (tr_TR: virgül): ikisi de silinir.
 # Ortam: NOXOS_FETCH_FPS (varsayılan 60), NOXOS_FETCH_FRAMES (kare dosyası).
 
 frames_file=${NOXOS_FETCH_FRAMES:-/usr/share/noxos/fastfetch/logo-shine.frames}
@@ -45,11 +46,11 @@ trap 'exit 130' INT TERM
 printf '%s\n' "$out"
 printf '\e[?25l\e7'
 per=$(( 1000000 / fps ))
-t0=${EPOCHREALTIME/./}
+t0=${EPOCHREALTIME/[.,]/}
 last=$(( n - 1 ))
 for (( i = 0; i < n; i++ )); do
     target=$(( t0 + i * per ))
-    now=${EPOCHREALTIME/./}
+    now=${EPOCHREALTIME/[.,]/}
     # Geç kalındıysa kareyi atla (son kare her zaman çizilir).
     (( i != last && now > target + per )) && continue
     wait=$(( target - now ))
