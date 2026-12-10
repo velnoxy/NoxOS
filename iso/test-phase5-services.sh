@@ -639,6 +639,19 @@ chk_apps() {
     done
 }
 
+# Ekran kilidi, bosta kalma yoneticisi ve ekran goruntusu araclari: kutuphaneleri eksiksiz cozulmeli, PAM servisi olmali.
+chk_tools() {
+    for b in hyprlock hypridle grim slurp swappy; do
+        command -v "$b" >/dev/null 2>&1 || { echo "TOOLS_MISSING: $b"; return 1; }
+        miss=$(ldd "$(command -v "$b")" 2>&1 | grep 'not found')
+        [ -z "$miss" ] || { echo "TOOLS_UNRESOLVED_LIB: $b: $miss"; return 1; }
+    done
+    hyprlock --version >/dev/null 2>&1 || { echo "HYPRLOCK_VERSION_FAILED"; return 1; }
+    hypridle --version >/dev/null 2>&1 || { echo "HYPRIDLE_VERSION_FAILED"; return 1; }
+    swappy --version >/dev/null 2>&1 || { echo "SWAPPY_VERSION_FAILED"; return 1; }
+    grep -q 'system-auth' /etc/pam.d/hyprlock 2>/dev/null || { echo "HYPRLOCK_PAM_MISSING"; return 1; }
+}
+
 # Kurulu sistemin initramfs'i: dracut hostonly olmadan üretebilmeli (klasik init; udev ve LUKS için cryptsetup içermeli).
 chk_dracut() {
     command -v dracut >/dev/null 2>&1 || { echo "DRACUT_MISSING"; return 1; }
@@ -673,7 +686,7 @@ run_check dbus chk_dbus
 run_check glib chk_glib
 run_check iwd chk_iwd
 run_check networkmanager chk_nm
-run_check tools chk_tools
+run_check lockscreen chk_tools
 run_check audio chk_audio
 run_check pam chk_pam
 run_check polkit chk_polkit
@@ -693,6 +706,7 @@ run_check qt chk_qt
 run_check desktop chk_desktop
 run_check helium chk_helium
 run_check apps chk_apps
+run_check lockscreen chk_tools
 run_check dracut chk_dracut
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then

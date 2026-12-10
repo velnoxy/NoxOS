@@ -777,5 +777,23 @@ build_stage grub-efi grub-2.12.tar.xz bash -ec '
     rm -rf "$tmp"
 '
 
+# Ekran kilidi, bosta kalma yoneticisi ve ekran goruntusu araclari.
+build_stage hyprlock hyprlock-0.9.8.tar.gz cmake_build
+build_stage hypridle hypridle-0.1.8.tar.gz cmake_build
+build_stage hyprlock-pam - bash -ec '
+    install -d "$NOXOS_STAGE/etc/pam.d"
+    printf "auth     include        system-auth
+account  include        system-account
+" > "$NOXOS_STAGE/etc/pam.d/hyprlock"
+'
+build_stage grim grim-1.4.0.tar.gz meson_build
+build_stage slurp slurp-1.5.0.tar.gz meson_build
+# swappy meson.build git deposu olmayan kaynak ağacında `git rev-parse` ile düşer; git aramasını kapat.
+swappy_build() {
+    sed -i "s/^git = find_program.*/git = find_program('git-yok-nox', native: true, required: false)/" meson.build
+    meson_build -Dman-pages=disabled -Dwerror=false "$@"
+}
+build_stage swappy swappy-1.8.0.tar.gz swappy_build
+
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'
