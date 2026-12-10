@@ -63,7 +63,7 @@ copy_target_libs() {
     done < <(awk '$2 == "=>" {print $1, $3}' <<< "$libraries")
 }
 
-for tool in bash mkdir mount findfs sleep switch_root sha256sum; do
+for tool in bash mkdir mount umount findfs sleep switch_root sha256sum; do
     executable=$rootfs/usr/bin/$tool
     if [[ ! -e $executable ]]; then executable=$rootfs/usr/sbin/$tool; fi
     executable=$(realpath -e -- "$executable")

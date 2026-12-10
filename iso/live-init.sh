@@ -39,16 +39,34 @@ mounts=/run/noxos/live
 mkdir -p "$mounts/media" "$mounts/squashfs" "$mounts/upper" "$mounts/work" ||
     fail 'Canlı kök dizinleri oluşturulamadı.'
 
+# Medya bulma: grub-mkrescue karma ISO'sunun GPT'sinde ISO ile aynı birim adını taşıyan bir HFS+ bölümü vardır
+# (USB'de /dev/sdX3); "findfs LABEL=" onu da döndürebilir ve iso9660 olarak bağlanamaz. Bu yüzden etikete güvenilmez:
+# (Ventoy ISO'yu /dev/dm-N olarak sunar) adaylar sırayla iso9660 olarak bağlanır ve içinde live/filesystem.squashfs bulunan ilk aygıt seçilir.
+try_media() {
+    for dev in "$@"; do
+        [ -b "$dev" ] || continue
+        mount -t iso9660 -o ro "$dev" "$mounts/media" 2>/dev/null || continue
+        if [ -f "$mounts/media/live/filesystem.squashfs" ]; then
+            live_device=$dev
+            return 0
+        fi
+        umount "$mounts/media" 2>/dev/null || true
+    done
+    return 1
+}
+
+live_device=
 remaining=30
 while [ "$remaining" -gt 0 ]; do
-    live_device=$(findfs LABEL=NOXOS_LIVE 2>/dev/null) && [ -b "$live_device" ] && break
+    labelled=$(findfs LABEL=NOXOS_LIVE 2>/dev/null) || labelled=
+    # Tüm diskler önce ("sda" bölümlerinden önce gelir); CD/DVD ve USB karma ISO'su bütün diskte iso9660'tır.
+    try_media $labelled /dev/sr* /dev/sd* /dev/vd* /dev/nvme*n* /dev/mmcblk* /dev/dm-* && break
     live_device=
     remaining=$((remaining - 1))
     sleep 1
 done
 [ -n "$live_device" ] || fail 'NOXOS_LIVE medyası bulunamadı.'
 
-mount -t iso9660 -o ro "$live_device" "$mounts/media" || fail 'Canlı medya bağlanamadı.'
 squash_file=$mounts/media/live/filesystem.squashfs
 [ -f "$squash_file" ] || fail 'Canlı medyada filesystem.squashfs bulunamadı.'
 
