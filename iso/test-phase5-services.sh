@@ -640,7 +640,7 @@ chk_apps() {
 }
 
 # Ekran kilidi, bosta kalma yoneticisi ve ekran goruntusu araclari: kutuphaneleri eksiksiz cozulmeli, PAM servisi olmali.
-chk_tools() {
+chk_lockscreen() {
     for b in hyprlock hypridle grim slurp swappy; do
         command -v "$b" >/dev/null 2>&1 || { echo "TOOLS_MISSING: $b"; return 1; }
         miss=$(ldd "$(command -v "$b")" 2>&1 | grep 'not found')
@@ -686,7 +686,7 @@ run_check dbus chk_dbus
 run_check glib chk_glib
 run_check iwd chk_iwd
 run_check networkmanager chk_nm
-run_check lockscreen chk_tools
+run_check tools chk_tools
 run_check audio chk_audio
 run_check pam chk_pam
 run_check polkit chk_polkit
@@ -706,7 +706,7 @@ run_check qt chk_qt
 run_check desktop chk_desktop
 run_check helium chk_helium
 run_check apps chk_apps
-run_check lockscreen chk_tools
+run_check lockscreen chk_lockscreen
 run_check dracut chk_dracut
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
