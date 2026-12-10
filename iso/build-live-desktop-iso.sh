@@ -24,7 +24,7 @@ stage=$output/live-rootfs
 
 bash "$scripts/07-stage-live-rootfs.sh" "$build_root" "$stage"
 # Canlı oturumda Zapret2 otomatik açılır: NOXOS_ZAPRET2_PRESET (preset kimliği, varsayılan vodafone; none = kapalı). Aynı seçim
-# Calamares'in shellprocess-zapret2 adımıyla kurulu sisteme de taşınır. Sonradan: `noxos-zapret set ID`.
+# Calamares'in shellprocess-zapret2 adımıyla kurulu sisteme de taşınır. Sonradan: `zapret2 set ID`.
 bash "$scripts/08-install-configs.sh" "$stage" --profile caelestia --live --zapret2-preset "${NOXOS_ZAPRET2_PRESET:-vodafone}"
 bash "$scripts/14-stage-live-desktop.sh" "$stage"
 # Kurucu (Calamares: dracut, grub-mkconfig) hedefte /boot icinde cekirdek arar; imaja da koy.

@@ -137,7 +137,7 @@ install_into_root 0644 etc/zapret2/presets.json etc/zapret2/presets.json
 install_into_root 0644 etc/zapret2/noxos.conf etc/zapret2/noxos.conf
 install_into_root 0755 etc/zapret2/apply-preset.py usr/libexec/noxos-zapret2-preset
 install_into_root 0755 etc/zapret2/noxos-zapret2-run.sh usr/libexec/noxos-zapret2-run
-install_into_root 0755 etc/zapret2/noxos-zapret.sh usr/bin/noxos-zapret
+install_into_root 0755 etc/zapret2/zapret2.sh usr/bin/zapret2
 install_into_root 0644 etc/systemd/system/zapret2.service etc/systemd/system/zapret2.service
 if [[ $zapret2_preset != none ]]; then
     python3 -B "$root/usr/libexec/noxos-zapret2-preset" --root "$root" --preset "$zapret2_preset"

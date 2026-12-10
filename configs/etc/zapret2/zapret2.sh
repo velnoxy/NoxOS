@@ -1,10 +1,10 @@
 #!/bin/sh
-# noxos-zapret: Zapret2 preset yönetimi (liste, seçim, kapatma, durum).
+# zapret2: Zapret2 preset yönetimi (liste, seçim, kapatma, durum).
 #
-#   noxos-zapret list          preset listesi (etkin olan işaretli)
-#   noxos-zapret set ID        preseti etkinleştirir ve servisi yeniden başlatır
-#   noxos-zapret off           Zapret2'yi kapatır
-#   noxos-zapret status        seçili preset ve servis durumu
+#   zapret2 list          preset listesi (etkin olan işaretli)
+#   zapret2 set ID        preseti etkinleştirir ve servisi yeniden başlatır
+#   zapret2 off           Zapret2'yi kapatır
+#   zapret2 status        seçili preset ve servis durumu
 #
 # Asıl iş /usr/libexec/noxos-zapret2-preset aracındadır (yapılandırmayı yazar); bu betik yalnızca kullanıcı arayüzü ve
 # systemd çağrısıdır. Yazma işlemleri için kök yetkisi gerekir: kök değilse sudo kullanılır.
