@@ -751,5 +751,17 @@ build_stage yaml-cpp yaml-cpp-0.9.0.tar.gz cmake_build -DYAML_BUILD_SHARED_LIBS=
 build_stage kpmcore kpmcore-26.08.3.tar.xz kf6_build
 build_stage calamares calamares-3.3.14.tar.gz cmake_build -DWITH_QT6=ON -DBUILD_TESTING=OFF -DINSTALL_CONFIG=ON     -DSKIP_MODULES="webview interactiveterminal tracking plasmalnf"
 
+# Kurulu sistemin initramfs'i (Calamares `dracut` modülü): cpio ve dracut-ng. Belgeler kapalı (asciidoc yok).
+build_stage cpio cpio-2.15.tar.bz2 bash -ec '
+    CFLAGS="-O2 -std=gnu17" ./configure --prefix=/usr --disable-static --enable-mt --with-rmt=/usr/libexec/rmt
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage dracut dracut-ng-113.tar.gz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-documentation
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'

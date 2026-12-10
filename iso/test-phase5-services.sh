@@ -639,6 +639,18 @@ chk_apps() {
     done
 }
 
+# Kurulu sistemin initramfs'i: dracut hostonly olmadan üretebilmeli (systemd, udev ve LUKS için cryptsetup içermeli).
+chk_dracut() {
+    command -v dracut >/dev/null 2>&1 || { echo "DRACUT_MISSING"; return 1; }
+    command -v cpio >/dev/null 2>&1 || { echo "CPIO_MISSING"; return 1; }
+    out=$(timeout 600 dracut -f --no-hostonly --kver "$(uname -r)" /tmp/dracut-test.img 2>&1)         || { echo "DRACUT_FAILED: $(echo "$out" | tail -6)"; return 1; }
+    [ -s /tmp/dracut-test.img ] || { echo "DRACUT_NO_IMAGE"; return 1; }
+    list=$(lsinitrd /tmp/dracut-test.img 2>&1) || { echo "LSINITRD_FAILED"; return 1; }
+    for pat in 'systemd' 'udevd' 'cryptsetup'; do
+        echo "$list" | grep -q "$pat" || { echo "DRACUT_MISSING_COMPONENT: $pat"; return 1; }
+    done
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -681,6 +693,7 @@ run_check qt chk_qt
 run_check desktop chk_desktop
 run_check helium chk_helium
 run_check apps chk_apps
+run_check dracut chk_dracut
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
