@@ -161,6 +161,8 @@ if [[ $nvidia == 1 ]]; then
 fi
 
 install_into_root 0644 etc/dracut.conf.d/10-noxos.conf etc/dracut.conf.d/10-noxos.conf
+# pkexec kullanicinin kabugunu /etc/shells icinde arar; dosya olmadan kurucu (pkexec) acilmaz.
+install_into_root 0644 etc/shells etc/shells
 
 # Canlı oturum ile kurulu sistem ayrımı: live autologin ve kurucu kurulu sisteme taşınmaz.
 if [[ $live == 1 ]]; then

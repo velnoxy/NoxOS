@@ -25,6 +25,9 @@ if ! inroot getent passwd noxos >/dev/null; then
 fi
 inroot passwd -d noxos >/dev/null
 [[ -f $root/home/noxos/.config/hypr/hyprland.lua ]] || die 'Kullanıcı dizinine hyprland.lua kopyalanmadı (/etc/skel).'
+# Canli oturumda kullanici parolasiz: bosta kalinca ekran kilitlenirse acilamaz. Bosta kilit ve uyku kapali.
+install -d -m 0755 "$root/home/noxos/.config/caelestia"
+printf '%s\n' '{"general": {"idle": {"lockBeforeSleep": false, "timeouts": []}}}' > "$root/home/noxos/.config/caelestia/shell.json"
 chown -R 1000:1000 "$root/home/noxos"
 
 # Oturum servisleri: ses (PipeWire), ağ, güç.

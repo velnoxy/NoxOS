@@ -50,7 +50,7 @@ qemu=$!
 trap 'kill "$qemu" 2>/dev/null || true' EXIT
 
 python3 - "$sock" "$out" "$total" "$timeline" <<'PY'
-import json, socket, sys, time
+import json, os, socket, sys, time
 sock_path, out, total, timeline = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 s = socket.socket(socket.AF_UNIX)
 for _ in range(100):
@@ -74,6 +74,10 @@ call("qmp_capabilities")
 SPECIAL = {" ": "spc", "-": "minus", ".": "dot", "/": "slash", "_": "shift-minus", "=": "equal", ":": "shift-semicolon",
            "\n": "ret", ">": "shift-dot", "<": "shift-comma", "|": "shift-backslash", "'": "apostrophe", "\"": "shift-apostrophe"}
 
+if os.environ.get("NOXOS_KB") == "tr":
+    # Canli oturum Turkce-Q: ABD tus kodlarini Turkce duzendeki karakterlere esle.
+    SPECIAL.update({"/": "shift-7", "-": "equal", "_": "shift-equal", ".": "slash", "i": "apostrophe", ":": "shift-slash"})
+
 def key(spec):
     call("human-monitor-command", **{"command-line": "sendkey " + spec})
 
@@ -96,7 +100,7 @@ for at, kind, arg in sorted(events):
     elif kind == "type":
         for ch in arg:
             key(SPECIAL.get(ch, ch))
-            time.sleep(0.08)
+            time.sleep(float(os.environ.get("NOXOS_TYPE_DELAY", "0.08")))
         print(f"{at}s type {arg!r}", flush=True)
 rest = start + total - time.time()
 if rest > 0:
