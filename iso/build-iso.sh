@@ -36,8 +36,13 @@ cp -- "$kernel" "$tree/boot/vmlinuz"
 cp -- "$initramfs" "$tree/boot/initramfs.img"
 
 cat > "$tree/boot/grub/grub.cfg" <<'EOF'
-set timeout=2
+set timeout=5
 menuentry 'NoxOS Live' {
+    search --no-floppy --label NOXOS_LIVE --set=root
+    linux /boot/vmlinuz modprobe.blacklist=nouveau console=ttyS0,115200 console=tty0
+    initrd /boot/initramfs.img
+}
+menuentry 'NoxOS Live (All GPU Drivers incl. nouveau, experimental)' {
     search --no-floppy --label NOXOS_LIVE --set=root
     linux /boot/vmlinuz console=ttyS0,115200 console=tty0
     initrd /boot/initramfs.img
@@ -59,7 +64,7 @@ menuentry 'NoxOS Live (Rescue Mode)' {
 }
 menuentry 'NoxOS Live (Safe Graphics)' {
     search --no-floppy --label NOXOS_LIVE --set=root
-    linux /boot/vmlinuz noxos.safe_graphics=1 console=tty0
+    linux /boot/vmlinuz noxos.safe_graphics=1 nomodeset console=tty0
     initrd /boot/initramfs.img
 }
 EOF

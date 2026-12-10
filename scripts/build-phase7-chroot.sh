@@ -88,7 +88,15 @@ cmake_build() {
 pip_install() {
     pip3 install --no-build-isolation --no-deps --no-index --root="$NOXOS_STAGE" --prefix=/usr .
 }
-export -f mem_jobs xorg_autotools meson_build cmake_build pip_install
+xfce_autotools() {
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --disable-gtk-doc         --disable-introspection --disable-vala "$@"
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+}
+kf6_build() {
+    cmake_build -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON "$@"
+}
+export -f mem_jobs xorg_autotools meson_build cmake_build pip_install xfce_autotools kf6_build
 
 
 # =====================================================================================
@@ -237,11 +245,18 @@ build_stage libdrm-update libdrm-2.4.134.tar.xz bash -ec '
 build_stage linux-firmware-gpu linux-firmware-20261124.tar.xz bash -ec '
     fw="$NOXOS_STAGE/usr/lib/firmware"
     mkdir -p "$fw"
+    # WHENCE "Link:" girdileri (ör. nvidia/ad107 -> ad102, ad102/gsp/gsp-570.144.bin -> ga102) arşivde yoktur;
+    # copy-firmware.sh bunları üretir. Ham dizin kopyası RTX 40 (Ada) için GSP imajını eksik bırakır ve
+    # nouveau ekranı hiç açamaz (gerçek donanım testi, Lenovo 82XV).
+    tmp=$(mktemp -d)
+    ./copy-firmware.sh "$tmp" >/dev/null
     for item in radeon xe nvidia; do
-        [ -d "$item" ]
-        cp -a --parents "$item" "$fw"/
+        [ -d "$tmp/$item" ]
+        (cd "$tmp" && cp -a --parents "$item" "$fw"/)
     done
+    rm -rf "$tmp"
     find "$fw" -xtype l -print -delete
+    test -e "$fw/nvidia/ad107/gsp/gsp-570.144.bin"
 '
 
 # Mesa: AMD (radeonsi, r600, radv), Intel (iris, crocus, anv, hasvk), NVIDIA (nouveau, nvk), sanal
@@ -635,3 +650,132 @@ build_stage papirus-icon-theme papirus-icon-theme-20260801.tar.gz bash -ec '
 
 touch "$state/group3.done"
 printf 'Faz 7 grup 3 (Hyprland, Quickshell, Caelestia) kuruldu.\n'
+
+
+# =====================================================================================
+# Faz 7, grup 4: Helium (Chromium tabanlı hazır ikili) çalışma zamanı kütüphaneleri
+# =====================================================================================
+
+build_stage nspr nspr-4.41.tar.gz bash -ec '
+    cd nspr
+    ./configure --prefix=/usr --with-mozilla --with-pthreads --enable-64bit
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+    rm -f "$NOXOS_STAGE"/usr/bin/{compile-et.pl,prerr.properties}
+'
+# NSS: serbest (freebl) AVX2/SSE ek varyantları kapalı; sistem zlib ve SQLite kullanılır. Tek iş parçacığı:
+# NSS Makefile zinciri paralel derlemede kararsızdır.
+build_stage nss nss-3.135.tar.gz bash -ec '
+    cd nss
+    make -j1 BUILD_OPT=1 USE_64=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz \
+        NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 NSS_DISABLE_GTESTS=1 NSS_DISABLE_AVX2=1
+    cd ../dist
+    d="$NOXOS_STAGE/usr"
+    install -d "$d/lib/pkgconfig" "$d/include/nss" "$d/bin"
+    install -m0755 Linux*/lib/*.so "$d/lib/"
+    install -m0644 Linux*/lib/*.chk "$d/lib/"
+    cp -RL public/nss/* private/nss/* "$d/include/nss/"
+    chmod 0644 "$d"/include/nss/*
+    install -m0755 Linux*/bin/certutil Linux*/bin/pk12util "$d/bin/"
+    for f in Linux*/bin/nss-config ../nss/config/nss-config; do [ -f "$f" ] && install -m0755 "$f" "$d/bin/" || true; done
+    # nss.pc bu sürümde dist altında üretilmiyor; elle yazılır (Chromium/Helium çalışma zamanı için gerekmez,
+    # ama pkg-config ile kullanan paketler için).
+    printf "%s\n" "prefix=/usr" "libdir=\${prefix}/lib" "includedir=\${prefix}/include/nss" "" \
+        "Name: NSS" "Description: Network Security Services" "Version: 3.135" "Requires: nspr >= 4.41" \
+        "Libs: -L\${libdir} -lssl3 -lsmime3 -lnss3 -lnssutil3" "Cflags: -I\${includedir}" \
+        > "$d/lib/pkgconfig/nss.pc"
+'
+# at-spi2-core 2.5x ve sonrası ATK ve atk-bridge de içerir (libatk-1.0, libatk-bridge-2.0, libatspi).
+build_stage at-spi2-core at-spi2-core-2.62.2.tar.xz meson_build -Dintrospection=disabled -Ddocs=false
+# CUPS: yalnızca istemci kütüphanesi ve başlıklar (Chromium/Helium libcups ister); yazdırma sunucusu sonra.
+build_stage cups cups-2.4.21-source.tar.gz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --libdir=/usr/lib --with-rcdir=/tmp/cups-rc \
+        --disable-gnutls --disable-avahi --disable-dbus --disable-systemd --disable-libusb
+    make -C cups -j"$(mem_jobs)"
+    make -C cups BUILDROOT="$NOXOS_STAGE" install-headers install-libs
+    install -Dm0755 cups-config "$NOXOS_STAGE/usr/bin/cups-config"
+'
+
+# Helium: Chromium tabanlı hazır ikili (imputnet/helium-linux). Kaynaktan derleme saatler sürer; ikili /usr/lib/helium
+# altına kurulur, /usr/bin/helium sarmalayıcıya bağlanır. Kum havuzu (sandbox) için chrome-sandbox yok: kullanıcı
+# ad alanları (user namespaces) kullanılır. Sürüm ve sha256 manifestte sabit; GPG imzası (351601AD01D6378E) açık.
+build_stage helium helium-0.22.7.1-x86_64_linux.tar.xz bash -ec '
+    d="$NOXOS_STAGE/usr/lib/helium"
+    install -d "$d" "$NOXOS_STAGE/usr/bin" "$NOXOS_STAGE/usr/share/applications" "$NOXOS_STAGE/usr/share/pixmaps"
+    cp -a . "$d/"
+    ln -s ../lib/helium/helium-wrapper "$NOXOS_STAGE/usr/bin/helium"
+    install -m0644 helium.desktop "$NOXOS_STAGE/usr/share/applications/helium.desktop"
+    install -m0644 product_logo_256.png "$NOXOS_STAGE/usr/share/pixmaps/helium.png"
+    rm -f "$d/helium.desktop" "$d/chromedriver"
+    "$d/helium" --version
+'
+
+# Hyprland arayüz araçları (hyprland-guiutils: izin/uyarı diyalogları; hyprtoolkit'e dayanır).
+build_stage hyprtoolkit hyprtoolkit-0.8.0.tar.gz cmake_build
+build_stage hyprland-guiutils hyprland-guiutils-0.2.2.tar.gz cmake_build
+
+# Thunar (dosya yöneticisi): GTK3 ve Xfce kütüphaneleri. X11 ve Wayland arka uçları açık, Broadway kapalı.
+build_stage gtk3 gtk+-3.24.43.tar.xz meson_build -Dintrospection=false -Dgtk_doc=false -Dman=false     -Ddemos=false -Dexamples=false -Dtests=false -Dbroadway_backend=false -Dcolord=no -Dprint_backends=file,lpr
+build_stage libxfce4util libxfce4util-4.20.1.tar.bz2 xfce_autotools
+build_stage xfconf xfconf-4.20.0.tar.bz2 xfce_autotools
+build_stage libxfce4ui libxfce4ui-4.20.2.tar.bz2 xfce_autotools --disable-glade --disable-gladeui2
+build_stage exo exo-4.20.0.tar.bz2 xfce_autotools
+build_stage thunar thunar-4.20.10.tar.bz2 xfce_autotools
+
+# mpv (medya oynatıcı): ffmpeg (LGPL, OpenSSL ile https), libass, libplacebo. X11 kapalı, yalnızca Wayland.
+build_stage libass libass-0.17.5.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage ffmpeg ffmpeg-9.0.3.tar.xz bash -ec '
+    ./configure --prefix=/usr --enable-shared --disable-static --disable-doc --disable-debug         --enable-vaapi --enable-libdrm --enable-openssl --enable-version3
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+# libplacebo: sürüm arşivi git alt modüllerini (glad, jinja, fast_float...) içermez; arşiv yerelde
+# `git clone --recursive` ile üretilip sha256 ile sabitlenmiştir.
+build_stage libplacebo libplacebo-7.387.0.tar.gz meson_build -Ddemos=false -Dtests=false -Dd3d11=disabled     -Dunwind=disabled
+build_stage mpv mpv-0.42.0.tar.gz meson_build -Dx11=disabled -Dlua=luajit -Dmanpage-build=disabled     -Dhtml-build=disabled -Dpdf-build=disabled -Dtests=false
+
+# Calamares (kurucu): Qt Linguist araçları, KDE Frameworks 6 alt kümesi, polkit-qt, kpmcore (bölümleme), yaml-cpp.
+# libpwquality (cracklib gerektirir) sonraya kaldı; Calamares onsuz derlenir (parola kalite denetimi kapalı).
+build_stage qt6-qttools qttools-everywhere-src-6.12.1.tar.xz qt_module -DFEATURE_clang=OFF -DFEATURE_qdoc=OFF     -DFEATURE_assistant=OFF -DFEATURE_designer=OFF -DFEATURE_pixeltool=OFF -DFEATURE_distancefieldgenerator=OFF
+build_stage extra-cmake-modules extra-cmake-modules-6.32.0.tar.xz kf6_build -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF
+build_stage kcoreaddons kcoreaddons-6.32.0.tar.xz kf6_build
+build_stage ki18n ki18n-6.32.0.tar.xz kf6_build
+build_stage kconfig kconfig-6.32.0.tar.xz kf6_build
+build_stage kwidgetsaddons kwidgetsaddons-6.32.0.tar.xz kf6_build
+build_stage polkit-qt polkit-qt-1-0.201.1.tar.xz cmake_build -DQT_MAJOR_VERSION=6 -DBUILD_TESTING=OFF
+build_stage yaml-cpp yaml-cpp-0.9.0.tar.gz cmake_build -DYAML_BUILD_SHARED_LIBS=ON -DYAML_CPP_BUILD_TESTS=OFF     -DYAML_CPP_BUILD_TOOLS=OFF
+build_stage kpmcore kpmcore-26.08.3.tar.xz kf6_build
+build_stage calamares calamares-3.3.14.tar.gz cmake_build -DWITH_QT6=ON -DBUILD_TESTING=OFF -DINSTALL_CONFIG=ON     -DSKIP_MODULES="webview interactiveterminal tracking plasmalnf"
+
+# Kurulu sistemin initramfs'i (Calamares `dracut` modülü): cpio ve dracut-ng. Belgeler kapalı (asciidoc yok).
+build_stage cpio cpio-2.15.tar.bz2 bash -ec '
+    CFLAGS="-O2 -std=gnu17" ./configure --prefix=/usr --disable-static --enable-mt --with-rmt=/usr/libexec/rmt
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+build_stage dracut dracut-ng-113.tar.gz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-documentation
+    make -j"$(mem_jobs)"
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# GRUB x86_64-efi: Faz 4 yalnızca i386-pc kurar; UEFI kurulumu (grub-install --target=x86_64-efi) için platform
+# dizini ayrı derlenir. Yalnızca /usr/lib/grub/x86_64-efi sahneye alınır (araçlar Faz 4 derlemesinden gelir).
+build_stage grub-efi grub-2.12.tar.xz bash -ec '
+    unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS
+    echo depends bli part_gpt > grub-core/extra_deps.lst
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-efiemu --disable-werror --with-platform=efi --target=x86_64
+    make -j1
+    tmp=$(mktemp -d)
+    make DESTDIR="$tmp" install
+    install -d "$NOXOS_STAGE/usr/lib/grub"
+    cp -a "$tmp/usr/lib/grub/x86_64-efi" "$NOXOS_STAGE/usr/lib/grub/"
+    rm -rf "$tmp"
+'
+
+touch "$state/group4.done"
+printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'

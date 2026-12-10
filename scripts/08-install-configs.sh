@@ -160,6 +160,8 @@ if [[ $nvidia == 1 ]]; then
     install_into_root 0644 etc/systemd/system-preset/85-noxos-nvidia.preset etc/systemd/system-preset/85-noxos-nvidia.preset
 fi
 
+install_into_root 0644 etc/dracut.conf.d/10-noxos.conf etc/dracut.conf.d/10-noxos.conf
+
 # Canlı oturum ile kurulu sistem ayrımı: live autologin ve kurucu kurulu sisteme taşınmaz.
 if [[ $live == 1 ]]; then
     mkdir -p -- "$root/etc/noxos"
@@ -170,9 +172,11 @@ if [[ $live == 1 ]]; then
     install_into_root 0644 live/noxos-live-session.sh etc/profile.d/noxos-live-session.sh
     install_into_root 0755 live/noxos-launch-installer.sh usr/libexec/noxos-launch-installer
     install_into_root 0644 live/noxos-install.desktop usr/share/applications/noxos-install.desktop
+    install_into_root 0644 live/49-noxos-live-installer.rules etc/polkit-1/rules.d/49-noxos-live-installer.rules
     install_into_root 0644 live/noxos-live-autostart.desktop etc/xdg/autostart/noxos-live-installer.desktop
     install_file_into_root 0644 "$installer_dir/calamares/settings.conf" etc/calamares/settings.conf
     install_file_into_root 0644 "$installer_dir/calamares/branding/noxos/branding.desc" etc/calamares/branding/noxos/branding.desc
+    install_file_into_root 0644 "$installer_dir/calamares/branding/noxos/show.qml" etc/calamares/branding/noxos/show.qml
     for module_conf in "$installer_dir"/calamares/modules/*.conf; do
         install_file_into_root 0644 "$module_conf" "etc/calamares/modules/${module_conf##*/}"
     done

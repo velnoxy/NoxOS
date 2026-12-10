@@ -26,6 +26,70 @@ bash "$scripts/07-stage-live-rootfs.sh" "$build_root" "$stage"
 bash "$scripts/08-install-configs.sh" "$stage" --profile caelestia --live
 bash "$scripts/14-stage-live-desktop.sh" "$stage"
 
+# Kurulum öz-sınaması (NOXOS_INSTALL_TEST=1; yalnızca test ISO'su): açılışta /dev/nvme0n1'i bölümleyip canlı sistemi
+# kurar (Calamares modüllerinin yaptığı işi betikle yapar), dracut ve GRUB ile önyüklenebilir kılar, kapanır.
+# Günlük ikinci seri porta (ttyS1) gider. Gerçek donanımda ASLA kullanılmaz: disk adı sabittir.
+if [[ ${NOXOS_INSTALL_TEST:-0} == 1 ]]; then
+    install -d "$stage/usr/libexec"
+    cat > "$stage/usr/libexec/noxos-install-selftest" <<'INST'
+#!/bin/sh
+exec > /dev/ttyS1 2>&1
+set -eu
+disk=/dev/nvme0n1
+[ -b "$disk" ] || { echo "SELFTEST_NO_DISK"; poweroff -f; }
+echo "=== INSTALL_SELFTEST_BEGIN"
+sfdisk "$disk" <<EOF
+label: gpt
+size=512M, type=U
+type=L
+EOF
+udevadm settle; sleep 2
+mkfs.vfat -F32 "${disk}p1" >/dev/null
+mkfs.ext4 -q -F "${disk}p2"
+mount "${disk}p2" /mnt
+mkdir -p /mnt/boot/efi
+mount "${disk}p1" /mnt/boot/efi
+echo "--- kopyalama"
+cp -ax /run/noxos/live/squashfs/. /mnt/
+for f in etc/noxos/session-mode etc/sddm.conf.d/20-live-autologin.conf etc/systemd/system/getty@tty1.service.d/20-noxos-live-autologin.conf     etc/profile.d/noxos-live-session.sh etc/xdg/autostart/noxos-live-installer.desktop usr/share/applications/noxos-install.desktop     usr/libexec/noxos-launch-installer etc/polkit-1/rules.d/49-noxos-live-installer.rules; do rm -f "/mnt/$f"; done
+rm -rf /mnt/etc/calamares /mnt/etc/systemd/system/multi-user.target.wants/noxos-install-selftest.service
+rm -f /mnt/etc/systemd/system/noxos-install-selftest.service /mnt/usr/libexec/noxos-install-selftest
+efi_uuid=$(blkid -s UUID -o value "${disk}p1"); root_uuid=$(blkid -s UUID -o value "${disk}p2")
+printf 'UUID=%s / ext4 defaults 0 1
+UUID=%s /boot/efi vfat umask=0077 0 2
+' "$root_uuid" "$efi_uuid" > /mnt/etc/fstab
+kver=$(uname -r)
+cp /run/noxos/live/media/boot/vmlinuz "/mnt/boot/vmlinuz-$kver"
+for d in dev proc sys run; do mount --bind "/$d" "/mnt/$d"; done
+mount --bind /sys/firmware/efi/efivars /mnt/sys/firmware/efi/efivars 2>/dev/null || true
+echo "--- dracut"
+chroot /mnt dracut -f --no-hostonly --kver "$kver" "/boot/initramfs-$kver.img"
+echo "--- grub"
+printf 'GRUB_CMDLINE_LINUX="console=ttyS0,115200 console=tty0"
+GRUB_TIMEOUT=1
+' >> /mnt/etc/default/grub
+chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram
+chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
+grep -c "initramfs-$kver" /mnt/boot/grub/grub.cfg
+for d in sys/firmware/efi/efivars dev proc sys run; do umount "/mnt/$d" 2>/dev/null || true; done
+umount /mnt/boot/efi /mnt
+sync
+echo "=== INSTALL_SELFTEST_DONE"
+poweroff -f
+INST
+    chmod 0755 "$stage/usr/libexec/noxos-install-selftest"
+    cat > "$stage/etc/systemd/system/noxos-install-selftest.service" <<'INST'
+[Unit]
+Description=NoxOS kurulum oz-sinamasi (yalniz test ISO'su)
+After=multi-user.target
+[Service]
+ExecStart=/usr/libexec/noxos-install-selftest
+[Install]
+WantedBy=multi-user.target
+INST
+    ln -sfn ../noxos-install-selftest.service "$stage/etc/systemd/system/multi-user.target.wants/noxos-install-selftest.service"
+fi
+
 # Hata ayıklama (NOXOS_LIVE_DEBUG=1): açılıştan sonra süreç, oturum ve Hyprland günlüklerini ikinci seri porta (ttyS1) yazar.
 if [[ ${NOXOS_LIVE_DEBUG:-0} == 1 ]]; then
     install -d "$stage/usr/libexec"

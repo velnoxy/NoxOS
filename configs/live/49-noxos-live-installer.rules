@@ -1,0 +1,7 @@
+// Canlı oturum: noxos kullanıcısı kurucuyu (pkexec) parolasız çalıştırabilir.
+// Kurulu sisteme taşınmaz (unpackfs hariç tutar, 08-install-configs yalnızca --live ile kurar).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" && subject.user == "noxos" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

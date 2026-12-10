@@ -45,7 +45,8 @@ fi
 
 if command -v "$INSTALLER_BIN" >/dev/null 2>&1; then
     if command -v pkexec >/dev/null 2>&1; then
-        exec pkexec "$INSTALLER_BIN"
+        # pkexec ortamı temizler: Wayland oturumuna bağlanmak için gerekli değişkenler açıkça aktarılır.
+        exec pkexec env WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}" XDG_RUNTIME_DIR="$RUNTIME_DIR"             QT_QPA_PLATFORM=wayland "$INSTALLER_BIN"
     fi
     exec "$INSTALLER_BIN"
 fi

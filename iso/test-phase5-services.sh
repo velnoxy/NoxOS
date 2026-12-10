@@ -618,6 +618,39 @@ QML
     echo "$out" | grep -q qml-caelestia-ok || { echo "QML_CAELESTIA_OUTPUT: $out"; return 1; }
 }
 
+# Faz 7 grup 4: Helium (Chromium) taban işlemcide (QEMU TCG) başsız açılıp sayfa oluşturabilmeli.
+chk_helium() {
+    command -v helium >/dev/null 2>&1 || { echo "HELIUM_MISSING"; return 1; }
+    helium --version 2>&1 | grep -q Helium || { echo "HELIUM_VERSION: $(helium --version 2>&1 | head -2)"; return 1; }
+    out=$(timeout 240 helium --headless=new --no-sandbox --disable-gpu --user-data-dir=/tmp/helium-test         --dump-dom 'data:text/html,<p id=a>helium-ok</p>' 2>&1) || { echo "HELIUM_HEADLESS_FAILED: $(echo "$out" | tail -5)"; return 1; }
+    echo "$out" | grep -q helium-ok || { echo "HELIUM_DOM: $(echo "$out" | tail -5)"; return 1; }
+}
+
+# Faz 7 grup 4: Thunar, mpv ve Hyprland arayüz araçları kurulu ve yüklenebilir.
+chk_apps() {
+    for b in thunar mpv hyprland-dialog helium; do
+        command -v "$b" >/dev/null 2>&1 || { echo "APPS_MISSING: $b"; return 1; }
+    done
+    mpv --version 2>&1 | grep -q 'mpv v0\.4' || { echo "MPV_VERSION: $(mpv --version 2>&1 | head -1)"; return 1; }
+    ffmpeg -version >/dev/null 2>&1 || { echo "FFMPEG_BROKEN"; return 1; }
+    out=$(timeout 60 mpv --no-config --vo=null --ao=null --length=1 --no-terminal 'av://lavfi:testsrc=d=1:s=64x64:r=5' 2>&1)         || { echo "MPV_PLAYBACK_FAILED: $(echo "$out" | tail -4)"; return 1; }
+    for f in /usr/share/applications/thunar.desktop /usr/share/applications/mpv.desktop; do
+        [ -e "$f" ] || { echo "APPS_MISSING_FILE: $f"; return 1; }
+    done
+}
+
+# Kurulu sistemin initramfs'i: dracut hostonly olmadan üretebilmeli (klasik init; udev ve LUKS için cryptsetup içermeli).
+chk_dracut() {
+    command -v dracut >/dev/null 2>&1 || { echo "DRACUT_MISSING"; return 1; }
+    command -v cpio >/dev/null 2>&1 || { echo "CPIO_MISSING"; return 1; }
+    out=$(timeout 600 dracut -f --no-hostonly --kver "$(uname -r)" /tmp/dracut-test.img 2>&1)         || { echo "DRACUT_FAILED: $(echo "$out" | tail -6)"; return 1; }
+    [ -s /tmp/dracut-test.img ] || { echo "DRACUT_NO_IMAGE"; return 1; }
+    list=$(lsinitrd /tmp/dracut-test.img 2>&1) || { echo "LSINITRD_FAILED"; return 1; }
+    for pat in 'udevadm' 'cryptsetup'; do
+        echo "$list" | grep -q "$pat" || { echo "DRACUT_MISSING_COMPONENT: $pat"; return 1; }
+    done
+}
+
 # Bluetooth, güvenlik duvarı bağlayıcıları, Git, CA paketi, önyükleme araçları, donanım yazılımı.
 chk_system() {
     bluetoothctl --version >/dev/null 2>&1 || { echo "MISSING_BLUETOOTHCTL"; return 1; }
@@ -658,6 +691,9 @@ run_check podman chk_podman
 run_check graphics chk_graphics
 run_check qt chk_qt
 run_check desktop chk_desktop
+run_check helium chk_helium
+run_check apps chk_apps
+run_check dracut chk_dracut
 
 if [ -d "/usr/lib/modules/$(uname -r)" ]; then
     echo "NOXOS_MODULES_OK=$(uname -r)"
