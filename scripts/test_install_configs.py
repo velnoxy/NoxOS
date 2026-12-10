@@ -69,6 +69,8 @@ class InstallConfigsTests(unittest.TestCase):
             self.assertTrue((root / "usr/share/plymouth/themes/noxos/noxos.plymouth").is_file())
             self.assertTrue((root / "usr/share/plymouth/themes/noxos/noxos.script").is_file())
             self.assertTrue((root / "usr/share/plymouth/themes/noxos/logo.png").is_file())
+            for name in ("orbit", "needles", "star", "wordmark", "bar-000", "bar-124"):
+                self.assertTrue((root / f"usr/share/plymouth/themes/noxos/{name}.png").is_file(), name)
             self.assertTrue((root / "etc/sddm.conf.d/10-noxos-wayland.conf").is_file())
             self.assertTrue((root / "etc/security/limits.d/99-noxos-pipewire.conf").is_file())
             self.assertTrue((root / "etc/systemd/system-preset/80-noxos.preset").is_file())

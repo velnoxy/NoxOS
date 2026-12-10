@@ -121,6 +121,12 @@ install_into_root 0644 etc/plymouth/plymouthd.conf etc/plymouth/plymouthd.conf
 install_into_root 0644 plymouth/noxos/noxos.plymouth usr/share/plymouth/themes/noxos/noxos.plymouth
 install_into_root 0644 plymouth/noxos/noxos.script usr/share/plymouth/themes/noxos/noxos.script
 install_into_root 0644 plymouth/noxos/logo.png usr/share/plymouth/themes/noxos/logo.png
+# Animasyon görselleri (yörünge, iğneler, yıldız, yazı, dalgalı çubuk kareleri): scripts/gen-plymouth-theme.py çıktısı.
+for png in "$configs"/plymouth/noxos/*.png; do
+    name=${png##*/}
+    [[ $name == logo.png ]] && continue
+    install_into_root 0644 "plymouth/noxos/$name" "usr/share/plymouth/themes/noxos/$name"
+done
 install_into_root 0644 fastfetch/config.jsonc etc/xdg/fastfetch/config.jsonc
 install_into_root 0644 fastfetch/noxos.ascii etc/xdg/fastfetch/noxos.ascii
 install_into_root 0755 fastfetch/noxos-fastfetch usr/bin/noxos-fastfetch

@@ -54,7 +54,7 @@ menuentry 'NoxOS Live (All GPU Drivers incl. nouveau, experimental)' {
 }
 menuentry 'NoxOS Live (Plymouth Graphical)' {
     search --no-floppy --label NOXOS_LIVE --set=root
-    linux /boot/vmlinuz quiet splash console=tty0
+    linux /boot/vmlinuz quiet splash modprobe.blacklist=nouveau console=tty0
     initrd /boot/initramfs.img
 }
 menuentry 'NoxOS Live (Verify Media Integrity)' {

@@ -1,45 +1,154 @@
-Window.SetBackgroundTopColor(0.03, 0.04, 0.06);
-Window.SetBackgroundBottomColor(0.03, 0.04, 0.06);
+# NoxOS Plymouth teması: assets/logo/boot-animation.html simülatörünün karşılığı.
+# Görseller scripts/gen-plymouth-theme.py ile üretilir (orbit/needles/star/wordmark + bar-000..124 dalgalı çubuk kareleri).
+# Zaman, yenileme çağrısı sayacından türetilir (Plymouth ~50 kez/sn çağırır): t saniye = adım * 0.02.
 
-logo_image = Image("logo.png");
-if (logo_image) {
-    logo_sprite = Sprite(logo_image);
-    logo_sprite.SetX(Window.GetWidth() / 2 - logo_image.GetWidth() / 2);
-    logo_sprite.SetY(Window.GetHeight() / 2 - logo_image.GetHeight() / 2 - 28);
-    logo_sprite.SetOpacity(1);
+PI = 3.14159265;
+SC = 0.45;                 # üretecin SCALE değeriyle aynı olmalı (SVG birimi -> piksel)
+BAR_FRAMES = 125;
+BAR_CYCLE = 2.6;           # saniye
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+fun clamp01(v) {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
 }
 
-progress_box_width = 220;
-progress_box_height = 4;
-progress_x = Window.GetWidth() / 2 - progress_box_width / 2;
-progress_y = Window.GetHeight() / 2 + 88;
-
-fun progress_callback(duration, progress) {
-    status_image = Image.Text("NoxOS", 0.78, 0.85, 0.96, 1, "Space Grotesk 14");
-    if (status_image) {
-        status_sprite = Sprite(status_image);
-        status_sprite.SetX(Window.GetWidth() / 2 - status_image.GetWidth() / 2);
-        status_sprite.SetY(progress_y - 32);
+# CSS cubic-bezier(x1,y1,x2,y2): verilen ilerleme p (x ekseni) için y değeri; Newton yinelemesi.
+fun bezier(p, x1, y1, x2, y2) {
+    t = p;
+    for (i = 0; i < 6; i++) {
+        u = 1 - t;
+        x = 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t;
+        dx = 3 * u * u * x1 + 6 * u * t * (x2 - x1) + 3 * t * t * (1 - x2);
+        if (dx > 0.0001 || dx < -0.0001) t = t - (x - p) / dx;
     }
-    if (logo_sprite) {
-        pulse = 0.82 + 0.18 * Math.Sin(progress * 6.28318);
-        logo_sprite.SetOpacity(pulse);
-    }
+    t = clamp01(t);
+    u = 1 - t;
+    return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t;
 }
-Plymouth.SetBootProgressFunction(progress_callback);
 
+# Ham kosinüs nefesi: 0 -> 1 -> 0, periyot saniye cinsinden.
+fun breathe(t, period) {
+    f = t / period;
+    f = f - Math.Int(f);
+    return 0.5 - 0.5 * Math.Cos(2 * PI * f);
+}
+
+fun pad3(n) {
+    if (n < 10) return "00" + n;
+    if (n < 100) return "0" + n;
+    return "" + n;
+}
+
+orbit_img = Image("orbit.png");
+needles_img = Image("needles.png");
+star_img = Image("star.png");
+word_img = Image("wordmark.png");
+
+bar_img = [];
+for (i = 0; i < BAR_FRAMES; i++) bar_img[i] = Image("bar-" + pad3(i) + ".png");
+
+orbit_sprite = Sprite();
+needles_sprite = Sprite();
+star_sprite = Sprite();
+word_sprite = Sprite();
+bar_sprite = Sprite();
 message_sprite = Sprite();
+
+# Logo, ekranın ortasında; tuval (800x950 birim) piksel cinsinden 360x428.
+ox = Window.GetWidth() / 2 - 400 * SC;
+oy = Window.GetHeight() / 2 - 475 * SC;
+cx = ox + 400 * SC;               # (500,500) noktası: yörünge/iğne/yıldız dönme merkezi
+cy = oy + 350 * SC;
+
+orbit_sprite.SetZ(10);
+needles_sprite.SetZ(11);
+star_sprite.SetZ(12);
+word_sprite.SetZ(10);
+bar_sprite.SetZ(10);
+message_sprite.SetZ(20);
+
+word_x = ox;
+word_y = oy + 710 * SC;           # simülatörde yazı bandı y=860 birimden başlar
+bar_x = ox + (147.06 - 3 * 2.941176 - 100) * SC;
+bar_y = oy + (1068 - 6 * 2.941176 - 150) * SC;
+
+# Bir katmanı (merkez cx,cy) açı, ölçek ve saydamlıkla yerleştirir.
+fun place(sprite, img, angle, scale, opacity) {
+    im = img.Scale(img.GetWidth() * scale, img.GetHeight() * scale);
+    if (angle != 0) im = im.Rotate(angle);
+    sprite.SetImage(im);
+    sprite.SetX(cx - im.GetWidth() / 2);
+    sprite.SetY(cy - im.GetHeight() / 2);
+    sprite.SetOpacity(opacity);
+}
+
+step = 0;
+
+fun refresh() {
+    global.step = global.step + 1;
+    t = global.step * 0.02;
+
+    # nx-enter: 1 sn, cubic-bezier(.16,1,.3,1): -120 dereceden 0'a dön, 0.55'ten 1'e büyü, belir.
+    e = bezier(clamp01(t / 1.0), 0.16, 1, 0.3, 1);
+    enter_angle = -2.0944 * (1 - e);
+    enter_scale = 0.55 + 0.45 * e;
+
+    # nx-orbit: 3.2 sn'lik tam dönüş (cubic-bezier(.65,0,.35,1)); nx-orbit-breathe: 1 sn gecikmeli 2.4 sn nefes.
+    ph = t / 3.2;
+    ph = ph - Math.Int(ph);
+    orbit_angle = 2 * PI * bezier(ph, 0.65, 0, 0.35, 1);
+    breath = 0;
+    if (t > 1) breath = breathe(t - 1, 2.4);
+    place(global.orbit_sprite, global.orbit_img, enter_angle + orbit_angle,
+          enter_scale * (1 + 0.035 * breath), e);
+
+    # nx-needles ve nx-star: 1 sn gecikmeli 2.4 sn nefes.
+    nb = 0;
+    if (t > 1) nb = breathe(t - 1, 2.4);
+    place(global.needles_sprite, global.needles_img, enter_angle, enter_scale * (1 + 0.05 * nb), e * (0.92 + 0.08 * nb));
+    place(global.star_sprite, global.star_img, enter_angle, enter_scale * (0.94 + 0.16 * nb), e * (0.9 + 0.1 * nb));
+
+    # nx-wordmark: 0.45 sn gecikmeyle 0.8 sn'de 26 birim aşağıdan çıkar; 1.4 sn'den sonra parıltı (0.85..1).
+    we = bezier(clamp01((t - 0.45) / 0.8), 0.16, 1, 0.3, 1);
+    word_op = we;
+    if (t > 1.4) word_op = 0.85 + 0.15 * breathe(t - 1.4, 3.0);
+    global.word_sprite.SetImage(global.word_img);
+    global.word_sprite.SetX(global.word_x);
+    global.word_sprite.SetY(global.word_y + 26 * SC * (1 - we));
+    global.word_sprite.SetOpacity(word_op);
+
+    # nx-progress: 0.9 sn gecikmeyle 0.6 sn'de belirir; dalgalı çubuk 2.6 sn'lik döngü (simülatör: (geçen - 900 ms) mod 2600).
+    if (t >= 0.9) {
+        u = t - 0.9;
+        u = u - Math.Int(u / BAR_CYCLE) * BAR_CYCLE;
+        idx = Math.Int(u * BAR_FRAMES / BAR_CYCLE);
+        if (idx > BAR_FRAMES - 1) idx = BAR_FRAMES - 1;
+        global.bar_sprite.SetImage(global.bar_img[idx]);
+        global.bar_sprite.SetX(global.bar_x);
+        global.bar_sprite.SetY(global.bar_y);
+        global.bar_sprite.SetOpacity(clamp01((t - 0.9) / 0.6));
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
 fun message_callback(text) {
-    msg = Image.Text(text, 0.85, 0.88, 0.92, 1);
+    msg = Image.Text(text, 0.64, 0.64, 0.64, 1);
     message_sprite.SetImage(msg);
     message_sprite.SetX(Window.GetWidth() / 2 - msg.GetWidth() / 2);
-    message_sprite.SetY(progress_y + 20);
+    message_sprite.SetY(oy + 470 * SC + 20);
 }
 Plymouth.SetMessageFunction(message_callback);
 
 fun quit_callback() {
-    if (logo_sprite) {
-        logo_sprite.SetOpacity(0);
-    }
+    orbit_sprite.SetOpacity(0);
+    needles_sprite.SetOpacity(0);
+    star_sprite.SetOpacity(0);
+    word_sprite.SetOpacity(0);
+    bar_sprite.SetOpacity(0);
+    message_sprite.SetOpacity(0);
 }
 Plymouth.SetQuitFunction(quit_callback);

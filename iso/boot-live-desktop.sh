@@ -32,6 +32,11 @@ fi
 cd_opts=(-boot d -cdrom "$iso")
 [[ ${NOXOS_NO_CDROM:-0} == 1 ]] && cd_opts=(-boot c)
 
+# NOXOS_KERNEL / NOXOS_INITRD / NOXOS_APPEND: GRUB menüsünü atlayıp çekirdeği doğrudan verilen komut satırıyla açar
+# (belirli bir GRUB girişini zamanlamaya bağlı tuşlar olmadan denemek için). ISO yine CD-ROM olarak bağlanır.
+direct_opts=()
+[[ -n ${NOXOS_KERNEL:-} ]] && direct_opts=(-kernel "$NOXOS_KERNEL" -initrd "${NOXOS_INITRD:?NOXOS_INITRD gerekli}" -append "${NOXOS_APPEND:-}")
+
 accel=${NOXOS_QEMU_ACCEL:-}
 if [[ -z $accel ]]; then
     [[ -w /dev/kvm ]] && accel=kvm || accel=tcg
@@ -55,7 +60,7 @@ rm -f -- "$sock" "$out"/shot-*.png
 qemu-system-x86_64 -machine "q35,accel=$accel" -cpu "$cpu" -smp 4 -m "${NOXOS_QEMU_MEM:-4096}" \
     -device virtio-vga -display none -serial "file:$out/serial.log" -serial "file:$out/serial2.log" \
     -qmp "unix:$sock,server,nowait" -nic user,model=virtio-net-pci -usb -device usb-tablet -no-reboot \
-    "${cd_opts[@]}" "${opts[@]}" "${disk_opts[@]}" &
+    "${cd_opts[@]}" "${opts[@]}" "${disk_opts[@]}" "${direct_opts[@]}" &
 qemu=$!
 trap 'kill "$qemu" 2>/dev/null || true' EXIT
 
