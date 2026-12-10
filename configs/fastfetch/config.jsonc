@@ -4,8 +4,7 @@
     "type": "file",
     "source": "/etc/xdg/fastfetch/noxos.ascii",
     "color": {
-      "1": "cyan",
-      "2": "blue"
+      "1": "white"
     },
     "padding": {
       "top": 1,
@@ -22,49 +21,48 @@
     {
       "type": "os",
       "key": "OS   ",
-      "keyColor": "cyan"
+      "keyColor": "white"
     },
     {
       "type": "kernel",
       "key": "Kernel",
-      "keyColor": "blue"
+      "keyColor": "white"
     },
     {
       "type": "wm",
       "key": "WM   ",
-      "keyColor": "magenta"
+      "keyColor": "white"
     },
     {
       "type": "shell",
       "key": "Shell",
-      "keyColor": "yellow"
+      "keyColor": "white"
     },
     {
       "type": "terminal",
       "key": "Term ",
-      "keyColor": "green"
+      "keyColor": "white"
     },
     {
       "type": "packages",
       "key": "Pkgs ",
-      "keyColor": "red"
+      "keyColor": "white"
     },
     {
       "type": "cpu",
       "key": "CPU  ",
-      "keyColor": "cyan"
+      "keyColor": "white"
     },
     {
       "type": "gpu",
       "key": "GPU  ",
-      "keyColor": "blue"
+      "keyColor": "white"
     },
     {
       "type": "memory",
       "key": "RAM  ",
-      "keyColor": "magenta"
+      "keyColor": "white"
     },
-    "break",
-    "colors"
+    "break"
   ]
 }

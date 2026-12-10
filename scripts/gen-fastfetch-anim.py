@@ -13,10 +13,10 @@ import math
 import re
 import sys
 
-SLOT_SGR = {1: "36", 2: "34"}                       # fastfetch config: 1 cyan, 2 blue
-BASE_RGB = {1: (0, 190, 210), 2: (50, 110, 235)}    # adlı renklerin yaklaşık truecolor karşılığı (yalnız band içinde)
-HIGHLIGHT = {1: (215, 255, 255), 2: (200, 220, 255)}
-SIGMA = 5.0          # parlama bandının genişliği (sütun birimi)
+SLOT_SGR = {1: "37"}                                # fastfetch config: 1 white (logo siyah-beyaz)
+BASE_RGB = {1: (170, 170, 170)}    # adlı renklerin yaklaşık truecolor karşılığı (yalnız band içinde)
+HIGHLIGHT = {1: (255, 255, 255)}
+SIGMA = 6.0          # parlama bandının genişliği (sütun birimi)
 LEVELS = 24          # yoğunluk nicemleme: aynı renkli koşular birleşir, çıktı küçülür
 THRESHOLD = 0.05     # altında adlı renk kullanılır
 
@@ -55,7 +55,7 @@ def frame(rows, center):
             if inten < THRESHOLD:
                 sgr = SLOT_SGR[slot]
             else:
-                k = inten ** 0.8
+                k = inten ** 0.6
                 r, g, b = (round(a + (c - a) * k) for a, c in zip(BASE_RGB[slot], HIGHLIGHT[slot]))
                 sgr = f"38;2;{r};{g};{b}"
             if sgr != last:
@@ -71,7 +71,7 @@ def main():
     if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     rows = parse(sys.argv[1])
-    n = int(sys.argv[3]) if len(sys.argv) == 4 else 66
+    n = int(sys.argv[3]) if len(sys.argv) == 4 else 96
     umax = max(len(c) for c in rows) + 2.2 * len(rows)
     start, end = -2.5 * SIGMA, umax + 2.5 * SIGMA
     frames = []
