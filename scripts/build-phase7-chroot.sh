@@ -259,6 +259,78 @@ build_stage linux-firmware-gpu linux-firmware-20261124.tar.xz bash -ec '
     test -e "$fw/nvidia/ad107/gsp/gsp-570.144.bin"
 '
 
+# Intel SOF (Sound Open Firmware): Alder Lake ve sonrası dizüstülerde ses yolu ve dijital mikrofon. linux-firmware içinde
+# değildir (ayrı proje). Hata ayıklama sözlükleri (.ldc) alınmaz.
+build_stage sof-firmware sof-bin-2026.09.2.tar.gz bash -ec '
+    fw="$NOXOS_STAGE/usr/lib/firmware/intel"
+    mkdir -p "$fw" "$NOXOS_STAGE/usr/share/licenses/sof-firmware"
+    for d in sof sof-ipc4 sof-ipc4-lib sof-tplg sof-ipc4-tplg sof-ace-tplg; do
+        [ -d "$d" ] || continue
+        cp -a "$d" "$fw"/
+    done
+    find "$fw" -name "*.ldc" -delete
+    cp -a LICENCE.Intel "$NOXOS_STAGE/usr/share/licenses/sof-firmware/"
+    test -e "$fw/sof/sof-adl.ri"
+    test -d "$fw/sof-tplg"
+'
+
+# Bibata Modern Classic imleç teması (hazır XCursor; MIT). Varsayılan imleç: /usr/share/icons/default/index.theme.
+build_stage bibata-cursor Bibata-Modern-Classic.tar.xz bash -ec '
+    d="$NOXOS_STAGE/usr/share/icons"
+    install -d "$d" "$d/default"
+    cp -a ../Bibata-Modern-Classic "$d/" 2>/dev/null || cp -a . "$d/Bibata-Modern-Classic"
+    printf "[Icon Theme]\nInherits=Bibata-Modern-Classic\n" > "$d/default/index.theme"
+    test -e "$d/Bibata-Modern-Classic/cursors/left_ptr"
+'
+
+# alsa-ucm-conf: ALSA UCM profilleri. SOF/HDA dizüstülerde kulaklık-hoparlör geçişi ve mikrofon yolu bunlara bağlıdır;
+# yoksa WirePlumber yalnızca ham ALSA kontrolleriyle çalışır ve kulaklık çıkışı seçilemez.
+build_stage alsa-ucm-conf alsa-ucm-conf-1.2.16.1.tar.bz2 bash -ec '
+    mkdir -p "$NOXOS_STAGE/usr/share/alsa" "$NOXOS_STAGE/usr/share/licenses/alsa-ucm-conf"
+    cp -a ucm2 "$NOXOS_STAGE/usr/share/alsa/"
+    cp -a LICENSE "$NOXOS_STAGE/usr/share/licenses/alsa-ucm-conf/"
+    test -d "$NOXOS_STAGE/usr/share/alsa/ucm2/conf.d"
+'
+
+# sbc: Bluetooth A2DP için temel ses kodeği; PipeWire'in BlueZ5 arka ucu bunu ister.
+build_stage sbc sbc-2.2.tar.xz bash -ec '
+    ./configure --prefix=/usr --disable-static --disable-tools --disable-tester
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+'
+
+# PipeWire yeniden derleme: ilk kurulum BlueZ5 kapalıydı (Faz 5), bu yüzden Bluetooth kulaklık/hoparlör ses aygıtı yoktu.
+# Aynı seçenekler, yalnızca -Dbluez5=enabled (libdbus ve sbc artık var).
+# PipeWire BlueZ5 arka ucu <bluetooth/bluetooth.h> ister; Faz 5 bluez'i --enable-library olmadan kurmuştu. Aynı sürüm,
+# yalnızca kütüphane (libbluetooth, başlıklar, bluez.pc) açık olarak yeniden kurulur.
+build_stage bluez-library bluez-5.83.tar.xz bash -ec '
+    CFLAGS="-O2 -std=gnu17" ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
+        --enable-library --disable-manpages --disable-obex --disable-mesh --disable-midi --disable-static \
+        --with-systemdsystemunitdir=/usr/lib/systemd/system \
+        --with-systemduserunitdir=/usr/lib/systemd/user
+    make
+    make DESTDIR="$NOXOS_STAGE" install
+    test -e "$NOXOS_STAGE/usr/include/bluetooth/bluetooth.h"
+'
+
+build_stage pipewire-bluez5 pipewire-1.4.9.tar.gz bash -ec '
+    mkdir build
+    cd build
+    meson setup .. --prefix=/usr --buildtype=release \
+        -Dexamples=disabled -Dtests=disabled -Ddocs=disabled -Dman=disabled \
+        -Dsession-managers=[] -Dsystemd=enabled -Dsystemd-user-service=enabled \
+        -Dsystemd-system-service=disabled -Dbluez5=enabled -Dgstreamer=disabled \
+        -Dpipewire-alsa=enabled -Dpipewire-jack=disabled -Dpipewire-v4l2=disabled \
+        -Dlibcamera=disabled -Dv4l2=disabled -Dvulkan=disabled -Dffmpeg=disabled \
+        -Dlibpulse=disabled -Dsdl2=disabled -Dx11=disabled -Dx11-xfixes=disabled \
+        -Dlibusb=disabled -Droc=disabled -Davahi=disabled -Decho-cancel-webrtc=disabled \
+        -Dlv2=disabled -Dreadline=disabled -Dopus=disabled -Dlibmysofa=disabled \
+        -Dflatpak=disabled -Dpw-cat=enabled -Dsndfile=enabled -Dudev=enabled
+    ninja
+    DESTDIR="$NOXOS_STAGE" ninja install
+    test -e "$NOXOS_STAGE/usr/lib/spa-0.2/bluez5/libspa-bluez5.so"
+'
+
 # Mesa: AMD (radeonsi, r600, radv), Intel (iris, crocus, anv, hasvk), NVIDIA (nouveau, nvk), sanal
 # makineler (virgl, svga, venus), zink ve yazılım çizimi (llvmpipe, lavapipe). Patentli video
 # kodekleri kapalı (all_free). NVK crate kaynakları imzalı Mesa arşivindeki wrap dosyalarında
@@ -795,5 +867,28 @@ swappy_build() {
 }
 build_stage swappy swappy-1.8.0.tar.gz swappy_build
 
+# Calamares unpackfs, canlı SquashFS imajını unsquashfs ile açar.
+build_stage squashfs-tools squashfs-tools-4.7.5.tar.gz bash -ec '
+    cd squashfs-tools
+    opts="LZO_SUPPORT=0 XZ_SUPPORT=1 ZSTD_SUPPORT=1 LZ4_SUPPORT=1 COMP_DEFAULT=zstd"
+    make -j"$(mem_jobs)" $opts
+    install -d "$NOXOS_STAGE/usr/bin"
+    install -m0755 unsquashfs mksquashfs "$NOXOS_STAGE/usr/bin/"
+    ln -sf unsquashfs "$NOXOS_STAGE/usr/bin/sqfscat"
+    ln -sf mksquashfs "$NOXOS_STAGE/usr/bin/sqfstar"
+    "$NOXOS_STAGE/usr/bin/unsquashfs" -version | head -1
+'
+
+# Calamares unpackfs, açılan dosyaları hedefe rsync ile kopyalar.
+build_stage rsync rsync-3.5.2.tar.gz bash -ec '
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-openssl --disable-lz4 --disable-md2man --disable-idn
+    make -j"$(mem_jobs)"
+    make install
+    rsync --version | head -1
+'
+
+# fastfetch: sistem bilgisi (terminal açılışında noxos-fastfetch çağırır). Kütüphaneleri çalışma zamanında yükler
+# (dlopen), bu yüzden yalnız bulunan sistem kütüphaneleriyle çalışır; test ve flashfetch derlenmez.
+build_stage fastfetch fastfetch-2.72.0.tar.gz cmake_build -DBUILD_TESTS=OFF -DBUILD_FLASHFETCH=OFF
 touch "$state/group4.done"
 printf 'Faz 7 grup 4 (Helium çalışma zamanı kütüphaneleri) kuruldu.\n'

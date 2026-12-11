@@ -25,13 +25,21 @@ if ! inroot getent passwd noxos >/dev/null; then
 fi
 inroot passwd -d noxos >/dev/null
 [[ -f $root/home/noxos/.config/hypr/hyprland.lua ]] || die 'Kullanıcı dizinine hyprland.lua kopyalanmadı (/etc/skel).'
+# Canli oturumda kullanici parolasiz: bosta kalinca ekran kilitlenirse acilamaz. Bosta kilit ve uyku kapali.
+install -d -m 0755 "$root/home/noxos/.config/caelestia"
+printf '%s\n' '{"general": {"idle": {"lockBeforeSleep": false, "timeouts": []}}}' > "$root/home/noxos/.config/caelestia/shell.json"
 chown -R 1000:1000 "$root/home/noxos"
 
 # Oturum servisleri: ses (PipeWire), ağ, güç.
 inroot systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service >/dev/null
-for unit in NetworkManager.service upower.service power-profiles-daemon.service; do
+# iwd (NetworkManager'ın kablosuz arka ucu) ve bluetooth açıkça etkinleştirilir: preset yalnızca kurulu sistemde uygulanır.
+for unit in NetworkManager.service iwd.service bluetooth.service upower.service power-profiles-daemon.service; do
     [[ -e $root/usr/lib/systemd/system/$unit ]] && inroot systemctl enable "$unit" >/dev/null || true
 done
+
+# bluetooth.service yalnızca bluetooth.target'a bağlıdır (WantedBy); hedefi çeken udev kuralı bu imajda yok, bu yüzden
+# bluetoothd hiç başlamıyordu. Aygıt yoksa ConditionPathIsDirectory=/sys/class/bluetooth hizmeti zararsızca atlar.
+[[ -e $root/usr/lib/systemd/system/bluetooth.service ]] && inroot systemctl add-wants multi-user.target bluetooth.service >/dev/null || true
 
 # Xwayland, XKB çıktı dizini olarak /var/lib/xkb kullanır.
 install -d -m 0755 "$root/var/lib/xkb"

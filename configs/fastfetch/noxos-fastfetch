@@ -1,0 +1,62 @@
+#!/bin/bash
+# noxos-fastfetch: fastfetch çıktısı, logoda tek geçişlik animasyon (hilal döner, yıldız nefes alır).
+#
+# Düşük kare süresi için: fastfetch tek kez çalışır (kare başına süreç açılmaz), kareler önceden hesaplanmıştır
+# (scripts/gen-fastfetch-anim.py) ve çalma döngüsünde yalnızca bir printf ile zamanlama vardır. Her kare tek yazımda
+# gelir ve eşzamanlı çıktı (DEC 2026) içine alınır: yırtılma olmaz. Kareler EPOCHREALTIME'a göre zamanlanır, geç
+# kalınırsa kare atlanır, süre kaymaz. İlk ve son kare statik fastfetch logosuyla aynıdır.
+#
+# Animasyon yalnızca argümansız, etkileşimli, yerel ve yeterince büyük bir terminalde oynar; NO_ANIM=1 ile kapanır.
+# EPOCHREALTIME ondalık ayırıcısı yerele göre nokta veya virgüldür (tr_TR: virgül): ikisi de silinir.
+# Ortam: NOXOS_FETCH_FPS (varsayılan 60), NOXOS_FETCH_FRAMES (kare dosyası).
+
+frames_file=${NOXOS_FETCH_FRAMES:-/usr/share/noxos/fastfetch/logo-anim.frames}
+fps=${NOXOS_FETCH_FPS:-60}
+
+if [[ $# != 0 || ! -t 1 || -n ${NO_ANIM:-} || -n ${SSH_CONNECTION:-} || ${TERM:-dumb} == dumb || ! -r $frames_file ]]; then
+    exec fastfetch "$@"
+fi
+[[ $fps =~ ^[1-9][0-9]*$ ]] || fps=60
+
+out=$(fastfetch --pipe false 2>/dev/null) || exec fastfetch
+nl=${out//[^$'\n']/}
+lines=$(( ${#nl} + 1 ))
+read -r rows cols < <(stty size 2>/dev/null)
+if [[ -z ${rows:-} ]] || (( rows < lines + 2 || cols < 70 )); then
+    printf '%s\n' "$out"
+    exit 0
+fi
+
+mapfile -d $'\f' -t frames < "$frames_file"
+n=${#frames[@]}
+(( n > 1 )) || { printf '%s\n' "$out"; exit 0; }
+
+# Logo, çıktının 2. satırında (üst boşluk 1) başlar; imleç şimdi çıktının altında: lines-1 satır yukarı.
+pre=$'\e[?2026h\e['$(( lines - 1 ))A
+post=$'\e8\e[?2026l'
+for i in "${!frames[@]}"; do
+    frames[i]=$pre${frames[i]}$post
+done
+
+# Hiç veri gelmeyen bir boru: "read -t" ile fork'suz, ince taneli bekleme.
+exec {wait_fd}<> <(:)
+trap 'printf "\e[?25h"' EXIT
+trap 'exit 130' INT TERM
+
+printf '%s\n' "$out"
+printf '\e[?25l\e7'
+per=$(( 1000000 / fps ))
+t0=${EPOCHREALTIME/[.,]/}
+last=$(( n - 1 ))
+for (( i = 0; i < n; i++ )); do
+    target=$(( t0 + i * per ))
+    now=${EPOCHREALTIME/[.,]/}
+    # Geç kalındıysa kareyi atla (son kare her zaman çizilir).
+    (( i != last && now > target + per )) && continue
+    wait=$(( target - now ))
+    if (( wait > 0 )); then
+        printf -v w '0.%06d' "$wait"
+        read -rt "$w" -u "$wait_fd" || :
+    fi
+    printf '%s' "${frames[i]}"
+done

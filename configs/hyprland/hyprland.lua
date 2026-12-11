@@ -19,16 +19,21 @@ local terminal = "kitty"
 --------------------
 
 hl.on("hyprland.start", function()
+    -- Açılış kaplaması (Caelestia hazır olana kadar ekranı kaplar, sonra solar).
+    hl.exec_cmd("quickshell -c noxos-splash")
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
     -- Caelestia kabuğu: panel, başlatıcı, bildirimler, kontrol merkezi.
     hl.exec_cmd("caelestia shell -d")
+    -- Canlı oturumda kurucuyu aç (XDG autostart bu oturumda işlenmiyor); kurulu sistemde hiçbir şey yapmaz.
+    hl.exec_cmd("sh -c 'grep -Fxqs mode=live /etc/noxos/session-mode && sleep 6 && exec /usr/libexec/noxos-launch-installer --autostart'")
 end)
 
 -----------------------
 ---- ORTAM DEĞİŞKENLERİ
 -----------------------
 
+hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("XDG_SESSION_TYPE", "wayland")
@@ -94,6 +99,8 @@ hl.config({
     misc = {
         force_default_wallpaper = 0,
         disable_hyprland_logo   = true,
+        disable_splash_rendering = true,
+        background_color        = 0xff000000,
     },
     input = {
         kb_layout  = "tr",

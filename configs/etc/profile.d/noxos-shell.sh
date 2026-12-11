@@ -25,6 +25,8 @@ if [ -n "$PS1" ]; then
     # Terminal açılışında Fastfetch sistem bilgisi
     if command -v fastfetch >/dev/null 2>&1 && [ -z "$FASTFETCH_SHOWN" ]; then
         export FASTFETCH_SHOWN=1
-        fastfetch
+        # Logoda tek geçişlik animasyon (hilal bir tur döner) (yalnız etkileşimli yerel terminal; NO_ANIM=1 ile kapanır).
+        # "bash BETİK": fastfetch üst süreci "bash" görür ve terminali (kitty) doğru bulur; betik adıyla çağrılırsa "Term" yanlış çıkar.
+        if command -v noxos-fastfetch >/dev/null 2>&1; then bash "$(command -v noxos-fastfetch)"; else fastfetch; fi
     fi
 fi

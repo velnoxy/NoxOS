@@ -1,0 +1,4 @@
+# /etc/shells: oturum kabuklari (pkexec, chsh ve su bu listeye bakar)
+/bin/sh
+/bin/bash
+/usr/bin/bash

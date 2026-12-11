@@ -120,9 +120,19 @@ install_into_root 0644 etc/NetworkManager/conf.d/wifi-backend.conf etc/NetworkMa
 install_into_root 0644 etc/plymouth/plymouthd.conf etc/plymouth/plymouthd.conf
 install_into_root 0644 plymouth/noxos/noxos.plymouth usr/share/plymouth/themes/noxos/noxos.plymouth
 install_into_root 0644 plymouth/noxos/noxos.script usr/share/plymouth/themes/noxos/noxos.script
+install_into_root 0644 quickshell/noxos-splash/shell.qml etc/xdg/quickshell/noxos-splash/shell.qml
+install_into_root 0644 live/plymouth-quit-retain.conf etc/systemd/system/plymouth-quit.service.d/10-noxos-retain-splash.conf
 install_into_root 0644 plymouth/noxos/logo.png usr/share/plymouth/themes/noxos/logo.png
+# Animasyon görselleri (yörünge, iğneler, yıldız, yazı, dalgalı çubuk kareleri): scripts/gen-plymouth-theme.py çıktısı.
+for png in "$configs"/plymouth/noxos/*.png; do
+    name=${png##*/}
+    [[ $name == logo.png ]] && continue
+    install_into_root 0644 "plymouth/noxos/$name" "usr/share/plymouth/themes/noxos/$name"
+done
 install_into_root 0644 fastfetch/config.jsonc etc/xdg/fastfetch/config.jsonc
 install_into_root 0644 fastfetch/noxos.ascii etc/xdg/fastfetch/noxos.ascii
+install_into_root 0755 fastfetch/noxos-fastfetch usr/bin/noxos-fastfetch
+install_into_root 0644 fastfetch/logo-anim.frames usr/share/noxos/fastfetch/logo-anim.frames
 install_into_root 0644 fastfetch/config.jsonc etc/skel/.config/fastfetch/config.jsonc
 install_into_root 0644 starship/starship.toml etc/skel/.config/starship.toml
 install_into_root 0644 kitty/kitty.conf etc/skel/.config/kitty/kitty.conf
@@ -135,6 +145,7 @@ install_into_root 0644 etc/zapret2/presets.json etc/zapret2/presets.json
 install_into_root 0644 etc/zapret2/noxos.conf etc/zapret2/noxos.conf
 install_into_root 0755 etc/zapret2/apply-preset.py usr/libexec/noxos-zapret2-preset
 install_into_root 0755 etc/zapret2/noxos-zapret2-run.sh usr/libexec/noxos-zapret2-run
+install_into_root 0755 etc/zapret2/zapret2.sh usr/bin/zapret2
 install_into_root 0644 etc/systemd/system/zapret2.service etc/systemd/system/zapret2.service
 if [[ $zapret2_preset != none ]]; then
     python3 -B "$root/usr/libexec/noxos-zapret2-preset" --root "$root" --preset "$zapret2_preset"
@@ -156,11 +167,14 @@ fi
 # Donanım seçimi: NVIDIA ayarları yalnız açık --nvidia seçildiğinde uygulanır.
 if [[ $nvidia == 1 ]]; then
     install_into_root 0644 etc/modprobe.d/nvidia.conf etc/modprobe.d/nvidia.conf
+    install_into_root 0644 etc/modules-load.d/nvidia.conf etc/modules-load.d/nvidia.conf
     install_into_root 0644 etc/environment.d/nvidia-wayland.conf etc/environment.d/nvidia-wayland.conf
     install_into_root 0644 etc/systemd/system-preset/85-noxos-nvidia.preset etc/systemd/system-preset/85-noxos-nvidia.preset
 fi
 
 install_into_root 0644 etc/dracut.conf.d/10-noxos.conf etc/dracut.conf.d/10-noxos.conf
+# pkexec kullanicinin kabugunu /etc/shells icinde arar; dosya olmadan kurucu (pkexec) acilmaz.
+install_into_root 0644 etc/shells etc/shells
 
 # Canlı oturum ile kurulu sistem ayrımı: live autologin ve kurucu kurulu sisteme taşınmaz.
 if [[ $live == 1 ]]; then

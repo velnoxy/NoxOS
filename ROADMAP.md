@@ -195,8 +195,17 @@ Eski öncelik listesi (P0/P1/P2) ve tarama bulguları (H/T) bu tablonun maddeler
   * [ ] İnitramfs'e erken cpio olarak gömme (F8-03).
 * [x] **F5-24 `linux-firmware` alt kümesi (20261124) + `wireless-regdb`.** Wi-Fi (`intel/iwlwifi`, ath9k/10k/11k/12k, rtw88/89, rtlwifi, mediatek, brcm), Bluetooth, Intel/AMD GPU. Tam paket değil; firmware dosyasının varlığı yükleme kanıtı değildir (F9 donanım matrisi). Kanıt: Y, `system`.
 * [x] **F5-25 Gömülü çekirdek seçenekleri** (`OVERLAY_FS`, `SQUASHFS`, `ISO9660_FS`, `LOOP`, `CGROUPS`, `DEVTMPFS`, nftables/NFQUEUE, `ZRAM`, `DM_CRYPT`, `DRM_SIMPLEDRM`, FUSE/USER_NS/VETH, kablosuz yığın) ve `modules_install`; `06-build-kernel.sh` her seçeneğin `.config`'e girdiğini doğrular. Kanıt: Y.
-* [ ] **F5-26 NVIDIA hibrit desteği (P1-11).** `nvidia-open`/`nvidia-utils`/`egl-wayland`, `nvidia-drm.modeset=1`, Wayland ortam değişkenleri yalnız uygun donanımda; kernel ABI, modül yeniden derleme, initramfs yenileme, suspend/resume servisleri ve VRAM saklama ayrı kabul testleriyle.
+* [ ] **F5-26 NVIDIA hibrit desteği (P1-11).** Turing (RTX 20 / GTX 16) ve sonrası için `nvidia-open` 620.73.04 (resmi `.run`, SHA-256 NVIDIA'nın yayımladığıyla doğrulandı); `nvidia-drm.modeset=1`, melez dizüstüde masaüstü iGPU'da kalır, `prime-run` ile uygulama bazlı yönlendirme.
+  * [x] Mesa NVK + nouveau (GSP donanım yazılımı bağlantıları dahil) derlendi; RTX 40 (Lenovo 82XV) açılışı gerçek donanımda denendi.
+  * [x] `scripts/07-build-nvidia.sh`: modülleri `06-build-kernel.sh` çıktısındaki çekirdeğe karşı derler (vermagic denetimi), kullanıcı alanını (libglvnd çakışmayan kütüphaneler, EGL/GBM/Vulkan tanımları, GSP firmware, uyku/uyanma birimleri, `prime-run`) bir hazırlık köküne kurar. `--nvidia` profili: `blacklist nouveau`, `modules-load.d`, modprobe seçenekleri; genel `GBM_BACKEND`/`__GLX_VENDOR_LIBRARY_NAME` kaldırıldı (melez dizüstüde oturumu NVIDIA'ya zorlardı), `LIBVA_DRIVER_NAME=nvidia` kaldırıldı (sürücüsü yok).
+  * [x] Derleme doğrulandı (6.16.1-noxos, 4 modül, vermagic uyuşuyor, 41 kütüphane; `libX11`/`libdrm`/`libgbm`/`libwayland` yalnız derleme makinesinde yok, imajda Mesa/Wayland sağlar). Hazırlık kökü ~1 GB açık halde (CUDA, NGX, OptiX kütüphaneleri çoğunluk): ISO'ya girmeden önce ayıklanabilir paketler (`libcuda`, `libnvidia-nvvm`, `libnvidia-ngx`, `libnvoptix`) belirlenmeli.
+  * [ ] Hazırlık kökünün ISO/RPM'e girmesi ve profilin seçilmesi: GPU algılayıp nvidia/nouveau seçen bir mekanizma (canlı ISO'da iki sürücü aynı anda yüklenmemeli), `nvidia-utils` RPM'i, her çekirdek güncellemesinde modülün yeniden derlenmesi.
+  * [ ] Gerçek donanımda test: ekran açılışı, melez geçiş (`prime-run glxinfo`), askıya alma/uyanma (`nvidia-suspend.service`), Secure Boot'ta modül imzası (MOK).
 * [ ] **F5-27 `CUPS` ve `SANE`** (yazıcı/tarayıcı).
+* [ ] **F5-32 Geniş donanım desteği (çekirdek ve firmware).** Şu an `configs/kernel/live-x86_64.config` yalnız seçilmiş sürücüleri açıyor; seçilmeyen çip desteksiz kalır (örnek: RTL8852BE için `RTW89_8852BE` yok, yalnız `RTW89_8852AE` var).
+  * [ ] Sürücü ailelerinin tamamı modül olarak: Wi-Fi (Intel, Atheros, Realtek rtw88/rtw89/rtl8xxxu, MediaTek, Broadcom, Qualcomm, USB), Ethernet (r8169, e1000e, igb, igc, ixgbe, USB), Bluetooth (`btusb`, `btrtl`, `btintel`, `btmtk`, `btbcm`), GPU (amdgpu, i915/xe, nouveau), ses (HDA, SOF, USB), giriş (I2C-HID, dokunmatik yüzey), UVC kamera. Orta yol: yaygın aileler (~600–900 modül, tahmin ~15–20 dk derleme); tam küme: ~4000 modül (tahmin ~45–75 dk, mevcut 66 modüllü derleme ~5 dk sürdü). Her istek `06-build-kernel.sh` doğrulamasından geçmeli.
+  * [ ] `build-phase5-chroot.sh` firmware kırpmasının (satır ~721) tam `linux-firmware`'e genişletilmesi; ISO boyutu etkisi ölçülecek.
+  * [ ] Donanım matrisi: gerçek makinelerde Wi-Fi/Ethernet/BT/ses/GPU kanıtı (F9). İlk hedef makine: RTL8852BE Wi-Fi, RTL8168 Ethernet, Realtek Bluetooth.
 
 **Boot ve güvenlik zinciri**
 * [ ] **F5-28 `shim` 16.1 + `efibootmgr` 18.**
@@ -525,7 +534,8 @@ Aşağıdaki seçenekler için kullanıcı onayıyla **ilk sürüme dahil etme**
   * Kökte `/etc/profile` yoktu: oturum açma kabukları `/etc/profile.d` betiklerini hiç çalıştırmıyordu. Standart `/etc/profile` eklendi.
   * Hyprland 0.57 yalnızca Lua okuyor: eski `hyprland.conf` kaldırıldı, `hyprland.lua` yazıldı (Caelestia küresel kısayolları, Türkçe Q klavye).
   * Simge teması yoktu (başlatıcıda damalı kareler): Papirus eklendi, Quickshell `QS_ICON_THEME` ile kullanır.
-  * Windows çıkışında 72 metin dosyası CRLF'liydi (`os-release`, `sudoers`, `nox` dahil; `nox` `env: python3` ile çalışmıyordu): `.gitattributes` artık her yerde LF zorlar.
+  * Windows çıkışında 72 metin dosyası CRLF'liydi (`os-release`, `sudoers`, `nox` dahil; `nox` `env: python3
+` ile çalışmıyordu): `.gitattributes` artık her yerde LF zorlar.
   * Paket yönetimi canlı ISO'da doğrulandı (Y): ağ DHCP ile gelir, `dnf5 repo list` üç NoxOS deposunu gösterir, depo meta verisi `depo.velnoxy.lol`'dan indirilir ve imza anahtarı (`74FE0D64…6E07540A`) içe aktarılır, `nox list` kurulu 300+ paketi listeler.
   * `NOXOS_LIVE_DEBUG=1` ikinci seri porta süreç ve Hyprland günlüğü yazar. Açık: `noxos-logo` simgesi, SDDM yerine getty otomatik girişi geçici, portal'lar, swww/matugen/cliphist, uygulamalar, F7-UPD.
   * Açık (Ventoy): ISO Ventoy ile açılmıyor; `live-init.sh` medyayı `findfs LABEL=NOXOS_LIVE` ile arar, Ventoy ISO'yu dosya olarak sunar. Yapılacak: `/dev/mapper/ventoy` ve bölümlerdeki `.iso` dosyası için yedek arama (exFAT, loop, dm çekirdek desteği kontrolü), medya bulunamazsa görünür hata ve kabuk, varsayılan girişten `quiet` kaldırılması. Şimdilik ISO doğrudan USB'ye yazılır (hibrit GPT).

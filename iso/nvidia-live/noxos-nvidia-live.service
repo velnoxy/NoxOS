@@ -1,0 +1,13 @@
+[Unit]
+Description=NoxOS canli: NVIDIA sürücüsünü yükle (yalnız noxos.gpu=nvidia)
+ConditionKernelCommandLine=noxos.gpu=nvidia
+Before=getty@tty1.service multi-user.target
+After=systemd-udevd.service
+DefaultDependencies=no
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/modprobe nvidia-drm
+ExecStartPost=/usr/bin/nvidia-modprobe -c0 -u
+[Install]
+WantedBy=multi-user.target
