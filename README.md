@@ -4,154 +4,156 @@
   <img src="assets/logo/noxos-logo-horizontal-transparent.svg" alt="NoxOS" width="320" />
 </p>
 
-NoxOS, **Linux From Scratch 12.4-systemd** tabanlı bağımsız bir x86_64 dağıtım projesidir. Aşağıdaki mimari, **DNF5 / RPM**, **Flatpak** ve canlı masaüstü için geliştirme hedeflerini tanımlar. Doğrulanmış aşamalar [yol haritasında](ROADMAP.md) kayıtlıdır.
-
-Birincil masaüstü hedefi, Wayland üzerinde Hyprland, Caelestia Shell, Quickshell ve Matugen bileşenlerini birleştirir.
+NoxOS, **Linux From Scratch 12.4-systemd** ve BLFS tabanlı, sıfırdan derlenen bağımsız bir x86_64 Linux dağıtımıdır. Paket yönetimi **DNF5 / RPM** ile, masaüstü **Hyprland + Caelestia Shell** ile gelir. Proje geliştirme aşamasındadır: canlı ISO gerçek donanımda açılıp masaüstüne ulaşıyor, kurulum ve bazı donanım özellikleri hâlâ doğrulanıyor. Ayrıntılı durum ve kabul ölçütleri için [ROADMAP.md](ROADMAP.md).
 
 ---
 
-## Hedef mimari
+## Durum
 
-- Temel sistem LFS 12.4-systemd kaynaklarından derlenir.
-- Dağıtım paketlerinin sahipliği RPMDB'de tutulur; kullanıcı arayüzü `nox` (`nox install`, `nox remove`, `nox update`) doğrudan **DNF5** üzerinden çalışır.
-- Uygulamalar için Flatpak ve Flathub hedeflenir. Uygulama, 32-bit çalışma zamanı ve GPU desteği ayrı test edilir.
-- Birincil profil Hyprland ve Caelestia Shell kullanır. İkincil profil KDE Plasma 6 kullanır.
-- Canlı medya Zstandard sıkıştırmalı SquashFS kökünü RAM üzerindeki OverlayFS ile birleştirir. BIOS ve UEFI açılışı test ISO'sunda QEMU ile doğrulandı. NoxOS dağıtım imajı yol haritasındaki kabul aşamalarına bağlıdır.
+| Alan | Durum |
+|---|---|
+| Temel sistem (LFS 12.4-systemd) ve çekirdek 6.16.1 | Çalışıyor |
+| Canlı ISO (UEFI + BIOS, hibrit, USB'ye doğrudan yazılabilir) | Gerçek laptopta (Lenovo 82XV) açılıyor |
+| Masaüstü: Hyprland 0.57 (Lua yapılandırma), Quickshell, Caelestia Shell 2.5 | Çalışıyor |
+| NVIDIA (açık çekirdek modülleri 620.73.04, ayrı GRUB girişi) | Gerçek donanımda çalışıyor |
+| Kablolu ağ | Gerçek donanımda çalışıyor |
+| Wi-Fi (NetworkManager + iwd) | Ağlar görünüyor, bağlanırken şifre sorulmuyor: inceleniyor |
+| Bluetooth, kulaklık çıkışı, kamera, touchpad | Son ISO'da düzeltmeler var, doğrulanmadı |
+| Calamares kurucusu (UEFI GRUB, LUKS2, Windows yanına kurulum) | Kurucu açılıyor; tam kurulum ve kurulu sistemin açılışı doğrulanmadı |
+| Paket deposu (`depo.velnoxy.lol`, imzalı) | Canlı; yalnızca `noxos-repos` paketi var |
+| KDE Plasma ikincil masaüstü | İlk sürümden sonraya ertelendi |
 
 ---
 
-## 🏗️ Sistem Mimarisi
+## Özellikler
+
+- **Temel:** LFS 12.4-systemd, Linux 6.16.1 (Intel/AMD dizüstü sürücüleri, Realtek Wi-Fi ve Bluetooth, SOF ses, kamera, I2C-HID dokunmatik yüzey dahil), yalnızca 64-bit (multilib yok).
+- **Paket yönetimi:** DNF5 + RPM; `nox install`, `nox remove`, `nox update` birleşik arayüzü. Uygulamalar için Flatpak (Steam yalnızca Flatpak ile).
+- **Masaüstü:** Hyprland, Quickshell, Caelestia Shell, Matugen (Material 3 renkleri), Thunar, mpv, Helium tarayıcı (varsayılan), Bibata Modern Classic imleci.
+- **Ses ve ağ:** PipeWire + WirePlumber (BlueZ5 ve `alsa-ucm-conf` dahil), NetworkManager (iwd arka ucu), BlueZ.
+- **Açılış:** GRUB, Plymouth teması (dönen yörünge, nefes alan yıldız, dalgalı yükleme çubuğu), Caelestia hazır olana kadar ekranı kaplayan Quickshell açılış kaplaması.
+- **Zapret2 (DPI aşma):** `nfqws2` + `nft`. Canlı ISO varsayılan olarak `vodafone` presetiyle açılır. Komut: `zapret2 list | set ID | off | status`.
+- **Terminal:** kitty, starship, eza, bat, zoxide ve çeyrek-blok karakterlerle çizilmiş, dönen hilal animasyonlu `fastfetch` logosu.
+- **Kurucu:** Calamares (UEFI GRUB, LUKS2, ikili önyükleme) ve ilk açılışta `noxos-welcome` sihirbazı.
+
+---
+
+## Canlı ISO girişleri (GRUB)
+
+| Giriş | Ne için |
+|---|---|
+| **NoxOS Live** | Varsayılan; nouveau kapalı, yazılım çizimi |
+| **NVIDIA proprietary driver** | NVIDIA GPU'lu dizüstüler (`noxos.gpu=nvidia`) |
+| **All GPU Drivers incl. nouveau** | Deneysel |
+| **Plymouth Graphical** | `quiet splash` ile Plymouth açılışı |
+| **Verify Media Integrity** | Açılışta medya SHA-256 denetimi |
+| **Rescue Mode** | Kurtarma kabuğu |
+| **Safe Graphics** | `nomodeset` |
+
+Canlı oturumda kullanıcı `noxos` (parolasız). USB'ye yazarken `iso/live-init.sh` medyayı aday aygıtları deneyerek bulur (hibrit ISO'daki HFS+ bölümü aynı etiketi taşıdığı için etikete güvenilmez).
+
+---
+
+## Mimari
 
 ```mermaid
 flowchart TD
-    subgraph Hardware ["Donanım Katmanı"]
-        CPU["x86_64 CPU (Intel / AMD Microcode)"]
-        GPU["GPU (Intel / AMD / Nvidia DRM KMS)"]
-        Firmware["Firmware (/lib/firmware)"]
-    end
-
-    subgraph KernelInit ["Çekirdek & Başlatma"]
-        LinuxKernel["Linux Kernel 6.x (OverlayFS, Cgroups v2)"]
-        SystemdInit["Systemd (Logind, Timesyncd NTP, Resolved DNS)"]
-        PipeWire["PipeWire + WirePlumber"]
-    end
-
-    subgraph Packaging ["Paket & Uygulama Katmanı"]
-        DNF5["DNF5 (RPM Engine, libsolv)"]
-        Flatpak["Flatpak (Flathub Sandbox - Steam / Discord / 32-bit)"]
-    end
-
-    subgraph Desktops ["Masaüstü Katmanı"]
-        subgraph CaelestiaDesktop ["NoxOS Caelestia Edition (Birincil)"]
-            Hyprland["Hyprland (C++23 Wayland Compositor)"]
-            Quickshell["Quickshell Engine (Qt6 QML)"]
-            CaelestiaShell["Caelestia Shell (Bar, Control Center, OSD)"]
-            Matugen["Matugen (Dynamic Material 3 Colors)"]
-        end
-
-        subgraph PlasmaDesktop ["NoxOS Plasma Edition (İkincil)"]
-            KWin["KWin Wayland"]
-            Plasma6["KDE Plasma 6 Workspace"]
-        end
-    end
-
-    Hardware --> KernelInit
-    KernelInit --> Packaging
-    Packaging --> Desktops
+    HW["Donanım: x86_64, Intel/AMD/NVIDIA GPU, firmware"] --> KI
+    KI["Linux 6.16.1 + systemd + PipeWire"] --> PK
+    PK["DNF5 / RPM, Flatpak, nox"] --> DE
+    DE["Hyprland + Quickshell + Caelestia Shell + Matugen"]
 ```
+
+Canlı medya Zstandard sıkıştırmalı SquashFS kökünü RAM üzerindeki OverlayFS ile birleştirir. NoxOS'a özel parçalar bu depodadır; paketler sabitlenmiş kaynaklardan (`sources/`) derlenir ve SHA-256 ile doğrulanır.
 
 ---
 
-## 📂 Proje Dizin Yapısı
+## Dizin yapısı
 
 ```text
 NoxOS/
-├── ROADMAP.md          # Faz 0-9, kabul ölçütleri ve çalışma günlüğü
-├── README.md           # Proje tanıtımı ve mimari dokümantasyonu
-├── assets/             # NoxOS görselleri ve boot önizlemesi
-├── scripts/            # Konak, derleme, kaynak doğrulama ve chroot betikleri
-├── configs/            # Sistem, donanım ve arayüz ayarları
-│   ├── caelestia/      # Oturum ve renk betikleri
-│   ├── desktop/        # Kurulu sistem masaüstü ve ilk açılış girişleri
-│   ├── etc/            # Paket depoları, servisler, donanım, SDDM ve RPM makroları
-│   ├── fastfetch/      # Sistem bilgisi ayarları ve NoxOS ASCII logosu
-│   ├── hyprland/       # Hyprland ayarları ve tuş atamaları
-│   ├── kernel/         # Canlı açılış kernel yapılandırma parçaları
-│   ├── kitty/          # Terminal varsayılan ayarları ve renk şablonu
-│   ├── live/           # Canlı oturum kurucu başlatıcısı, SDDM autologin ve girişler
-│   ├── matugen/        # Material 3 dinamik renk şablonları ve çıktı eşlemesi
-│   ├── plymouth/       # Plymouth boot tema varlıkları
-│   └── starship/       # Kabuk istemi ayarları
-├── installer/          # Kurucu önizleme, Calamares modülleri ve karşılama sihirbazı
-├── packaging/          # `nox` birleşik paket yöneticisi (DNF5, .deb, AUR, Flatpak, AppImage) ve RPM spec/repo araçları
-├── sources/            # Sabitlenmiş LFS kaynak listesi ve sağlama toplamları
-└── iso/                # Canlı init, ISO üretimi ve sanal makine testleri
+├── ROADMAP.md          # Fazlar, kabul ölçütleri ve çalışma günlüğü
+├── assets/             # Logo (SVG), açılış animasyonu simülatörü (boot-animation.html)
+├── scripts/            # Derleme fazları (00-14), kaynak doğrulama, görsel üreteçleri
+├── configs/            # Sistem ve masaüstü yapılandırmaları
+│   ├── etc/            # Paket depoları, servisler, zapret2, modprobe, profile.d
+│   ├── hyprland/       # hyprland.lua ve tuş atamaları
+│   ├── quickshell/     # noxos-splash açılış kaplaması
+│   ├── plymouth/       # Plymouth teması (betik + üretilmiş PNG'ler)
+│   ├── fastfetch/      # Logo, animasyon kareleri, oynatıcı
+│   ├── live/           # Canlı oturum: autologin, kurucu başlatıcı, oturum betiği
+│   ├── kernel/         # Çekirdek yapılandırma parçası (donanım desteği)
+│   └── caelestia/ kitty/ matugen/ starship/ desktop/
+├── installer/          # Calamares modülleri, marka, karşılama sihirbazı
+├── packaging/          # nox, RPM spec/depo araçları
+├── sources/            # Sabitlenmiş LFS/BLFS kaynak listeleri ve SHA-256'lar
+└── iso/                # Canlı init, initramfs, ISO üretimi, QEMU testleri
 ```
 
 ---
 
-## Derleme ortamı
+## Derleme
 
-CI, Ubuntu 24.04 üzerinde LFS 12.4-systemd'nin test edilmiş Binutils ve GCC sınırlarını uygular. Ubuntu WSL'de yerel araçları kontrol etmek için geçici bir mount namespace kullanan betiği çalıştırın. Binutils 2.45'i aşan bir konakta `--require-tested-toolchain` ile kontrol başarısız olur.
+Ağır derlemeler WSL2 üzerindeki `NoxOS-LFS` dağıtımında, `/mnt/noxos` derleme kökünde yapılır (en az 12 GB RAM önerilir). CI, Ubuntu 24.04 üzerinde çalışır.
+
+**1. Temel sistem (LFS)**
 
 ```bash
 sudo bash scripts/check-host-isolated.sh --require-tested-toolchain
 sudo bash scripts/01-prepare-env.sh init /mnt/noxos "$(id -un)"
-bash scripts/01-prepare-env.sh shell /mnt/noxos
-```
-
-`/mnt/noxos` için Linux dosya sistemi üzerinde boş bir dizin kullanın. `shell` derleme kullanıcısı olarak temiz bir ortam başlatır. Host kontrolündeki geçici Bash bağlantısı, kontrol süreciyle birlikte kapanır. Çapraz derleme için LFS gereksinimlerini karşılayan ayrı Linux ortamı gerekir.
-
-`sources/lfs-12.4-systemd/` dizinindeki adresler ve MD5 kayıtları [LFS 12.4-systemd kaynak listesinden](https://www.linuxfromscratch.org/lfs/view/12.4-systemd/chapter03/introduction.html) alınmıştır. İlk çapraz derlemenin sekiz girdisi ayrıca SHA-256 ile doğrulanır. Diğer MD5 kayıtları upstream dosya eşleşmesini kontrol eder.
-
-```bash
 wget --input-file=sources/lfs-12.4-systemd/wget-list --directory-prefix=/mnt/noxos/sources
 python3 -B scripts/verify-sources.py --verify-dir /mnt/noxos/sources
-```
-
-Yalnızca `toolchain-order.txt` içindeki girdiler indirildiyse doğrulamaya `--toolchain-only` ekleyin.
-
-Hazırlanmış derleme kökünde çapraz araçları oluşturmak ve sonuçlarını yeniden doğrulamak için:
-
-```bash
 bash scripts/01-prepare-env.sh shell /mnt/noxos bash scripts/02-build-toolchain.sh
-bash scripts/01-prepare-env.sh shell /mnt/noxos bash scripts/02-build-toolchain.sh --verify
-```
-
-Betik, LFS Bölüm 5 sırasıyla Binutils, GCC, Linux API başlıkları, Glibc ve Libstdc++ aşamalarını çalıştırır. Günlükler ve tamamlanan aşamaların kayıtları `/mnt/noxos/sources/.toolchain` altında tutulur. Aynı komut, tamamlanan aşamaları kontrol edip sonraki aşamadan devam eder. `--verify` örnek C ve C++ programları için hedef yükleyiciyi ve kitaplıkları sınar.
-
-Çapraz araçlar doğrulandıktan sonra Bölüm 6 ve Bölüm 7 geçici araçları sırasıyla şu komutlarla derlenir:
-
-```bash
 bash scripts/01-prepare-env.sh shell /mnt/noxos bash scripts/03-build-temporary-tools.sh
 sudo bash scripts/04-enter-chroot.sh /mnt/noxos --build-tools
 ```
 
-İkinci komut yalnızca yalıtılmış derleme ortamında çalıştırılır. Chroot için ayrı PID ve mount namespace açar. `/dev` ve `/run` ayrı tmpfs üzerinde oluşturulur. Derleyici, hedef sistemin `/usr` içindeki araçlarıyla sınanır.
+Nihai sistem tarifleri `05-prepare-final-system.sh` ile hazırlanır, `04-enter-chroot.sh --build-final` ile derlenir. Çekirdek: `scripts/06-build-kernel.sh ARŞİV ÇIKTI --install-modules KÖK` (yapılandırma parçasındaki her `CONFIG_` satırının çekirdeğe girdiğini doğrular).
 
-Nihai temel sistem tarifleri, `05-prepare-final-system.sh` içindeki sabit LFS `r12.4` ve jhalfs commit'lerinden çıkarılır. Girdi olarak derleme kullanıcısına ait iki temiz Git çalışma kopyası kullanılır. Hostta `git`, `xsltproc`, `xmllint`, `docbook-xml` ve `docbook-xsl` gerekir. Bölüm 8’in kritik test günlükleri `/mnt/noxos/sources/.final-system` altında paket başına saklanır.
+**2. Paketler (BLFS ve masaüstü)**
 
-```bash
-bash scripts/05-prepare-final-system.sh LFS_KİTABI JHALFS /home/noxos/lfs-12.4-final-recipes
-sudo bash scripts/04-enter-chroot.sh /mnt/noxos --build-final /home/noxos/lfs-12.4-final-recipes
-bash scripts/06-build-kernel.sh /mnt/noxos/sources/linux-6.16.1.tar.xz /home/noxos/kernel-6.16.1
-```
+`10-build-phase5.sh` (ağ, ses, ikincil araçlar), `11-build-phase6.sh` (RPM ve DNF5 zinciri), `13-build-phase7.sh` (masaüstü: Mesa, Qt6, Hyprland, Quickshell, Caelestia, uygulamalar). Her aşama `.done` işaretiyle atlanabilir, kaldığı yerden devam eder. `sources/noxos-blfs-manifest.json` her paketin sürümünü ve SHA-256'sını tutar.
 
-## Canlı ISO
-
-`iso/build-iso.sh`, hazır bir NoxOS kök dizinini veya SquashFS imajını, x86_64 çekirdeğini ve eşleşen initramfs'i birleştirir. Initramfs, `iso/live-init.sh` dosyasını `/init` olarak içermeli ve kullandığı komutları, dosya sistemlerini ve medya sürücülerini sağlamalıdır. ISO üretimi için iki GRUB platformu, `xorriso`, `mtools` ve SquashFS araçları gerekir.
-
-NoxOS temel sistemi için tüm paketler doğrulandıktan sonra `07-stage-live-rootfs.sh` ile canlı kök hazırlanır. `iso/build-initramfs.sh` hedefin kendi çalıştırılabilir dosyalarını ve dinamik kitaplıklarını paketler. `iso/test-systemd-boot.sh` BIOS ve UEFI altında gerçek NoxOS çekirdeğinden systemd'ye geçişi, yazılabilir canlı kökü ve oturum başına makine kimliğini sınar.
+**3. NVIDIA (isteğe bağlı)**
 
 ```bash
-sudo bash scripts/07-stage-live-rootfs.sh /mnt/noxos /home/noxos/live-rootfs
-sudo bash iso/test-systemd-boot.sh /home/noxos/live-rootfs \
-  /home/noxos/kernel-6.16.1/vmlinuz-6.16.1-noxos 6.16.1-noxos /home/noxos/live-verification/systemd
+bash scripts/07-build-nvidia.sh   # resmi .run, açık modüller, SHA-256 doğrulamalı
 ```
+
+**4. Canlı ISO**
 
 ```bash
-bash iso/build-iso.sh ROOTFS VMLINUZ INITRAMFS out/NoxOS-x86_64.iso
-(cd out && sha256sum -c NoxOS-x86_64.iso.sha256)
+NOXOS_NVIDIA_STAGE=/yol/stage \
+  sudo bash iso/build-live-desktop-iso.sh /mnt/noxos VMLINUZ SÜRÜM MODÜL_KÖKÜ ÇIKTI_DİZİNİ
 ```
 
-GitHub Actions, test kökünü BIOS ve UEFI altında QEMU'da açar. NoxOS girdilerini paketlemek için aynı depodaki bir çalıştırmaya `vmlinuz`, `initramfs.img` ve `filesystem.squashfs` dosyalarını içeren `noxos-live-inputs` artifact'ı ekleyin ve `workflow_dispatch` ile bu çalıştırmanın `build_run_id` değerini verin. NoxOS kök sistemi ve çekirdeğinin kaynaklardan üretilmesi yol haritasında açık işlerdir.
+İsteğe bağlı: `NOXOS_ZAPRET2_PRESET=ID|none` (varsayılan `vodafone`). Çıktı `noxos-live-desktop.iso`, birim adı `NOXOS_LIVE`.
+
+---
+
+## Test
+
+`iso/boot-live-desktop.sh ISO ÇIKTI [bios|uefi] [SANİYE]` ISO'yu QEMU'da açar; zaman çizelgesine göre ekran görüntüsü, tuş ve metin gönderir (`NOXOS_TIMELINE`). `NOXOS_KERNEL`, `NOXOS_INITRD` ve `NOXOS_APPEND` ile belirli bir komut satırı doğrudan denenebilir. Kurulum ve servis testleri `iso/test-*.sh` altındadır, birim testleri `scripts/test_*.py` ve `installer/test_installer.py` içindedir.
+
+**KVM (WSL2):** WSL çekirdeğinde KVM modülleri vardır ama yüklü gelmez. `irqbypass`, `kvm`, `kvm-intel` modülleri sırayla yüklenirse `/dev/kvm` oluşur ve QEMU testleri saniyeler sürer. Aksi halde TCG ile dakikalar sürer.
+
+**USB'ye yazma:** ISO hibrit GPT düzenlidir, doğrudan ham yazılır (Ventoy bu initramfs ile çalışmadı). Yazmadan önce hedef diski ve yazdıktan sonra SHA-256'yı doğrulayın.
+
+---
+
+## Paket deposu
+
+İstemci yapılandırması `configs/etc/yum.repos.d/noxos.repo` içindedir: `core`, `desktop` ve `apps` depoları `https://depo.velnoxy.lol/rolling/x86_64/` altında, `gpgcheck=1` ve `repo_gpgcheck=1` açık. İmzalama anahtarı `NoxOS Package Signing <depo@velnoxy.lol>`, genel anahtar `configs/etc/pki/rpm-gpg/RPM-GPG-KEY-noxos`. Yayın hattı `.github/workflows/publish-repo.yml` ile RPM'leri imzalar, indeksler ve Cloudflare R2'ye yükler.
+
+---
+
+## Açık işler
+
+- Wi-Fi bağlanırken şifre istemi; Bluetooth, ses ve kamera doğrulaması.
+- Calamares ile tam kurulum, kurulu sistemin açılışı, `os-prober` (GRUB'da Windows).
+- Normal girişte GPU'nun otomatik seçimi.
+- Caelestia eksik araçları: `app2unit`, `cliphist`, `playerctl`, `gpu-screen-recorder`; Neovim ve Yazi (Rust araç zinciri).
+- Helium indirmesi için yayıncı GPG imza doğrulaması.
+- Depoya gerçek paketlerin konması.
+
+Ayrıntılar ve kanıtlar için [ROADMAP.md](ROADMAP.md).
