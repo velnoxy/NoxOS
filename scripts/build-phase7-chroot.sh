@@ -274,6 +274,15 @@ build_stage sof-firmware sof-bin-2026.09.2.tar.gz bash -ec '
     test -d "$fw/sof-tplg"
 '
 
+# Bibata Modern Classic imleç teması (hazır XCursor; MIT). Varsayılan imleç: /usr/share/icons/default/index.theme.
+build_stage bibata-cursor Bibata-Modern-Classic.tar.xz bash -ec '
+    d="$NOXOS_STAGE/usr/share/icons"
+    install -d "$d" "$d/default"
+    cp -a ../Bibata-Modern-Classic "$d/" 2>/dev/null || cp -a . "$d/Bibata-Modern-Classic"
+    printf "[Icon Theme]\nInherits=Bibata-Modern-Classic\n" > "$d/default/index.theme"
+    test -e "$d/Bibata-Modern-Classic/cursors/left_ptr"
+'
+
 # alsa-ucm-conf: ALSA UCM profilleri. SOF/HDA dizüstülerde kulaklık-hoparlör geçişi ve mikrofon yolu bunlara bağlıdır;
 # yoksa WirePlumber yalnızca ham ALSA kontrolleriyle çalışır ve kulaklık çıkışı seçilemez.
 build_stage alsa-ucm-conf alsa-ucm-conf-1.2.16.1.tar.bz2 bash -ec '
