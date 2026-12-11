@@ -1,5 +1,5 @@
 #!/bin/bash
-# noxos-fastfetch: fastfetch çıktısı, logoda tek geçişlik parlama animasyonu.
+# noxos-fastfetch: fastfetch çıktısı, logoda tek geçişlik animasyon (hilal döner, yıldız nefes alır).
 #
 # Düşük kare süresi için: fastfetch tek kez çalışır (kare başına süreç açılmaz), kareler önceden hesaplanmıştır
 # (scripts/gen-fastfetch-anim.py) ve çalma döngüsünde yalnızca bir printf ile zamanlama vardır. Her kare tek yazımda
@@ -10,7 +10,7 @@
 # EPOCHREALTIME ondalık ayırıcısı yerele göre nokta veya virgüldür (tr_TR: virgül): ikisi de silinir.
 # Ortam: NOXOS_FETCH_FPS (varsayılan 60), NOXOS_FETCH_FRAMES (kare dosyası).
 
-frames_file=${NOXOS_FETCH_FRAMES:-/usr/share/noxos/fastfetch/logo-shine.frames}
+frames_file=${NOXOS_FETCH_FRAMES:-/usr/share/noxos/fastfetch/logo-anim.frames}
 fps=${NOXOS_FETCH_FPS:-60}
 
 if [[ $# != 0 || ! -t 1 || -n ${NO_ANIM:-} || -n ${SSH_CONNECTION:-} || ${TERM:-dumb} == dumb || ! -r $frames_file ]]; then

@@ -130,7 +130,7 @@ done
 install_into_root 0644 fastfetch/config.jsonc etc/xdg/fastfetch/config.jsonc
 install_into_root 0644 fastfetch/noxos.ascii etc/xdg/fastfetch/noxos.ascii
 install_into_root 0755 fastfetch/noxos-fastfetch usr/bin/noxos-fastfetch
-install_into_root 0644 fastfetch/logo-shine.frames usr/share/noxos/fastfetch/logo-shine.frames
+install_into_root 0644 fastfetch/logo-anim.frames usr/share/noxos/fastfetch/logo-anim.frames
 install_into_root 0644 fastfetch/config.jsonc etc/skel/.config/fastfetch/config.jsonc
 install_into_root 0644 starship/starship.toml etc/skel/.config/starship.toml
 install_into_root 0644 kitty/kitty.conf etc/skel/.config/kitty/kitty.conf
