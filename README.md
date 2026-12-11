@@ -56,39 +56,7 @@ Canlı oturumda kullanıcı `noxos` (parolasız). USB'ye yazarken `iso/live-init
 
 ## Mimari
 
-```mermaid
-flowchart TD
-    HW["Donanım: x86_64, Intel/AMD/NVIDIA GPU, firmware"] --> KI
-    KI["Linux 6.16.1 + systemd + PipeWire"] --> PK
-    PK["DNF5 / RPM, Flatpak, nox"] --> DE
-    DE["Hyprland + Quickshell + Caelestia Shell + Matugen"]
-```
-
-Canlı medya Zstandard sıkıştırmalı SquashFS kökünü RAM üzerindeki OverlayFS ile birleştirir. NoxOS'a özel parçalar bu depodadır; paketler sabitlenmiş kaynaklardan (`sources/`) derlenir ve SHA-256 ile doğrulanır.
-
----
-
-## Dizin yapısı
-
-```text
-NoxOS/
-├── ROADMAP.md          # Fazlar, kabul ölçütleri ve çalışma günlüğü
-├── assets/             # Logo (SVG), açılış animasyonu simülatörü (boot-animation.html)
-├── scripts/            # Derleme fazları (00-14), kaynak doğrulama, görsel üreteçleri
-├── configs/            # Sistem ve masaüstü yapılandırmaları
-│   ├── etc/            # Paket depoları, servisler, zapret2, modprobe, profile.d
-│   ├── hyprland/       # hyprland.lua ve tuş atamaları
-│   ├── quickshell/     # noxos-splash açılış kaplaması
-│   ├── plymouth/       # Plymouth teması (betik + üretilmiş PNG'ler)
-│   ├── fastfetch/      # Logo, animasyon kareleri, oynatıcı
-│   ├── live/           # Canlı oturum: autologin, kurucu başlatıcı, oturum betiği
-│   ├── kernel/         # Çekirdek yapılandırma parçası (donanım desteği)
-│   └── caelestia/ kitty/ matugen/ starship/ desktop/
-├── installer/          # Calamares modülleri, marka, karşılama sihirbazı
-├── packaging/          # nox, RPM spec/depo araçları
-├── sources/            # Sabitlenmiş LFS/BLFS kaynak listeleri ve SHA-256'lar
-└── iso/                # Canlı init, initramfs, ISO üretimi, QEMU testleri
-```
+Canlı medya, Zstandard sıkıştırmalı SquashFS kökünü RAM üzerindeki OverlayFS ile birleştirir. Paketler `sources/` altındaki sabitlenmiş kaynaklardan derlenir ve SHA-256 ile doğrulanır.
 
 ---
 
@@ -114,13 +82,7 @@ Nihai sistem tarifleri `05-prepare-final-system.sh` ile hazırlanır, `04-enter-
 
 `10-build-phase5.sh` (ağ, ses, ikincil araçlar), `11-build-phase6.sh` (RPM ve DNF5 zinciri), `13-build-phase7.sh` (masaüstü: Mesa, Qt6, Hyprland, Quickshell, Caelestia, uygulamalar). Her aşama `.done` işaretiyle atlanabilir, kaldığı yerden devam eder. `sources/noxos-blfs-manifest.json` her paketin sürümünü ve SHA-256'sını tutar.
 
-**3. NVIDIA (isteğe bağlı)**
-
-```bash
-bash scripts/07-build-nvidia.sh   # resmi .run, açık modüller, SHA-256 doğrulamalı
-```
-
-**4. Canlı ISO**
+**3. Canlı ISO** (NVIDIA için önce `scripts/07-build-nvidia.sh`)
 
 ```bash
 NOXOS_NVIDIA_STAGE=/yol/stage \
