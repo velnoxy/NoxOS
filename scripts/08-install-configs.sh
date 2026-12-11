@@ -120,6 +120,8 @@ install_into_root 0644 etc/NetworkManager/conf.d/wifi-backend.conf etc/NetworkMa
 install_into_root 0644 etc/plymouth/plymouthd.conf etc/plymouth/plymouthd.conf
 install_into_root 0644 plymouth/noxos/noxos.plymouth usr/share/plymouth/themes/noxos/noxos.plymouth
 install_into_root 0644 plymouth/noxos/noxos.script usr/share/plymouth/themes/noxos/noxos.script
+install_into_root 0644 quickshell/noxos-splash/shell.qml etc/xdg/quickshell/noxos-splash/shell.qml
+install_into_root 0644 live/plymouth-quit-retain.conf etc/systemd/system/plymouth-quit.service.d/10-noxos-retain-splash.conf
 install_into_root 0644 plymouth/noxos/logo.png usr/share/plymouth/themes/noxos/logo.png
 # Animasyon görselleri (yörünge, iğneler, yıldız, yazı, dalgalı çubuk kareleri): scripts/gen-plymouth-theme.py çıktısı.
 for png in "$configs"/plymouth/noxos/*.png; do
